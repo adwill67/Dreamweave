@@ -1,0 +1,3525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Dreamweave — AI Bedtime Stories</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<!-- Tone.js (required by Magenta) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.7.77/Tone.js"></script>
+<!-- TensorFlow.js (required by Magenta) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tensorflow/4.2.0/tf.min.js"></script>
+<!-- Magenta music — full bundle, exposes global mm.* -->
+<script src="https://cdn.jsdelivr.net/npm/@magenta/music@1.23.1/es6/core.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,500;1,9..144,300;1,9..144,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --ink: #0d0d1a;
+    --ink2: #13132b;
+    --gold: #e8c97a;
+    --gold-pale: #f5e9c4;
+    --gold-dim: rgba(232,201,122,0.18);
+    --lilac: #c4b5f4;
+    --lilac-dim: rgba(196,181,244,0.15);
+    --lilac-mid: #9b86e8;
+    --rose: #f4b5c4;
+    --mist: rgba(255,255,255,0.07);
+    --mist2: rgba(255,255,255,0.04);
+    --glass: rgba(255,255,255,0.10);
+    --text: #f0eeff;
+    --text-muted: rgba(240,238,255,0.5);
+    --text-dim: rgba(240,238,255,0.3);
+    --border: rgba(255,255,255,0.09);
+    --border2: rgba(255,255,255,0.15);
+    --r-sm: 12px;
+    --r-md: 18px;
+    --r-lg: 24px;
+    --r-xl: 32px;
+    --r-full: 100px;
+  }
+
+  html, body {
+    height: 100%;
+    background: #07071a;
+    font-family: 'DM Sans', sans-serif;
+    color: var(--text);
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ─── APP SHELL ─── */
+  .app {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(ellipse 80% 60% at 50% 0%, #1a1040 0%, #07071a 70%);
+  }
+
+  .phone {
+    width: 100%;
+    max-width: 430px;
+    height: 100%;
+    max-height: 932px;
+    background: linear-gradient(175deg, #131330 0%, #0a0a1e 50%, #070718 100%);
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Stars */
+  .starfield {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    overflow: hidden;
+  }
+
+  .star {
+    position: absolute;
+    border-radius: 50%;
+    background: white;
+  }
+
+  /* ─── SCREENS ─── */
+  .screen {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    z-index: 1;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(12px);
+    transition: opacity 0.3s ease, transform 0.3s ease;
+    overflow: hidden;
+  }
+
+  .screen.active {
+    opacity: 1;
+    pointer-events: all;
+    transform: translateY(0);
+  }
+
+  .scroll-area {
+    flex: 1;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 0 22px;
+    scrollbar-width: none;
+  }
+
+  .scroll-area::-webkit-scrollbar { display: none; }
+
+  /* ─── STATUS BAR ─── */
+  .status {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 22px 0;
+    font-size: 12px;
+    color: var(--text-dim);
+    flex-shrink: 0;
+    z-index: 2;
+  }
+
+  .status-brand {
+    font-family: 'Fraunces', serif;
+    font-size: 13px;
+    color: var(--gold);
+    letter-spacing: 0.04em;
+  }
+
+  /* ─── TYPOGRAPHY ─── */
+  h1 {
+    font-family: 'Fraunces', serif;
+    font-size: 38px;
+    font-weight: 300;
+    line-height: 1.15;
+    color: var(--text);
+    letter-spacing: -0.01em;
+  }
+
+  h1 em { font-style: italic; color: var(--gold); }
+
+  h2 {
+    font-family: 'Fraunces', serif;
+    font-size: 24px;
+    font-weight: 300;
+    color: var(--text);
+  }
+
+  h3 {
+    font-family: 'Fraunces', serif;
+    font-size: 18px;
+    font-weight: 300;
+    color: var(--text);
+  }
+
+  p {
+    font-size: 14px;
+    color: var(--text-muted);
+    line-height: 1.65;
+  }
+
+  .label {
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 8px;
+    margin-top: 20px;
+    display: block;
+  }
+
+  /* ─── BUTTONS ─── */
+  .btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: none;
+    border-radius: var(--r-full);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 15px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s, background 0.15s, opacity 0.15s;
+    -webkit-tap-highlight-color: transparent;
+    width: 100%;
+    padding: 15px 24px;
+    text-align: center;
+  }
+
+  .btn:active { transform: scale(0.97); }
+
+  .btn-gold {
+    background: var(--gold);
+    color: #0d0d1a;
+  }
+
+  .btn-gold:hover { box-shadow: 0 8px 28px rgba(232,201,122,0.3); }
+
+  .btn-ghost {
+    background: var(--mist);
+    border: 1px solid var(--border2);
+    color: var(--text);
+  }
+
+  .btn-ghost:hover { background: var(--glass); }
+
+  .btn-text {
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 13px;
+    padding: 10px;
+  }
+
+  .btn-sm {
+    padding: 8px 16px;
+    font-size: 13px;
+    width: auto;
+  }
+
+  .btn-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    padding: 0;
+    background: var(--mist);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-size: 18px;
+  }
+
+  /* ─── INPUTS ─── */
+  .input {
+    width: 100%;
+    background: var(--mist);
+    border: 1px solid var(--border2);
+    border-radius: var(--r-sm);
+    padding: 13px 16px;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 15px;
+    outline: none;
+    transition: border-color 0.2s;
+    appearance: none;
+  }
+
+  .input:focus { border-color: var(--lilac-mid); }
+  .input::placeholder { color: var(--text-dim); }
+  .input option { background: #131330; }
+
+  /* ─── TAGS / CHIPS ─── */
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+
+  .chip {
+    background: var(--mist);
+    border: 1px solid var(--border);
+    border-radius: var(--r-full);
+    padding: 8px 16px;
+    font-size: 13px;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: all 0.18s;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .chip:hover { border-color: var(--border2); color: var(--text); }
+
+  .chip.on {
+    background: var(--lilac-dim);
+    border-color: var(--lilac-mid);
+    color: var(--lilac);
+  }
+
+  .chip.gold-on {
+    background: var(--gold-dim);
+    border-color: var(--gold);
+    color: var(--gold);
+  }
+
+  /* ─── CARDS ─── */
+  .card {
+    background: var(--mist2);
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    padding: 18px;
+  }
+
+  .card + .card { margin-top: 12px; }
+
+  /* ─── NAV BAR ─── */
+  .nav {
+    display: flex;
+    justify-content: space-around;
+    padding: 12px 16px 20px;
+    border-top: 1px solid var(--border);
+    background: rgba(10,10,28,0.9);
+    flex-shrink: 0;
+    z-index: 10;
+    backdrop-filter: blur(12px);
+  }
+
+  .nav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    background: none;
+    border: none;
+    color: var(--text-dim);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 10px;
+    cursor: pointer;
+    padding: 4px 12px;
+    border-radius: var(--r-sm);
+    transition: color 0.15s, background 0.15s;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .nav-item.on { color: var(--gold); }
+  .nav-item .ni { font-size: 20px; }
+
+  /* ─── BACK ROW ─── */
+  .top-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+    flex-shrink: 0;
+  }
+
+  /* ─── DIVIDER ─── */
+  .divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--text-dim);
+    font-size: 12px;
+    margin: 4px 0;
+  }
+
+  .divider::before, .divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* ─── WELCOME ─── */
+  #s-welcome .hero {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 24px 22px;
+  }
+
+  .moon-glow {
+    font-size: 72px;
+    filter: drop-shadow(0 0 30px rgba(232,201,122,0.4));
+    animation: float 4s ease-in-out infinite;
+    margin-bottom: 28px;
+    line-height: 1;
+  }
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0) rotate(-3deg); }
+    50% { transform: translateY(-10px) rotate(3deg); }
+  }
+
+  #s-welcome .actions { padding: 0 22px 36px; display: flex; flex-direction: column; gap: 10px; }
+
+  /* ─── PROFILE ─── */
+  .avatar-ring {
+    width: 76px;
+    height: 76px;
+    border-radius: 50%;
+    border: 1.5px solid var(--lilac-mid);
+    background: linear-gradient(135deg, rgba(196,181,244,0.2), rgba(232,201,122,0.1));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 36px;
+    margin-bottom: 20px;
+  }
+
+  /* ─── STORY READING ─── */
+  .story-scroll {
+    flex: 1;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    background: var(--mist2);
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    padding: 20px;
+    margin: 0 22px 12px;
+  }
+
+  .story-scroll::-webkit-scrollbar { display: none; }
+
+  .story-text {
+    font-family: 'Fraunces', serif;
+    font-size: 16px;
+    font-weight: 300;
+    font-style: italic;
+    color: var(--text);
+    line-height: 1.85;
+  }
+
+  /* ─── AUDIO PLAYER ─── */
+  .audio-player {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: var(--mist);
+    border: 1px solid var(--border2);
+    border-radius: var(--r-md);
+    padding: 14px 18px;
+    margin: 0 22px 12px;
+  }
+
+  .play-circle {
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    background: var(--gold);
+    border: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    color: #0d0d1a;
+    flex-shrink: 0;
+    transition: transform 0.15s, box-shadow 0.15s;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .play-circle:active { transform: scale(0.95); }
+  .play-circle:hover { box-shadow: 0 4px 16px rgba(232,201,122,0.3); }
+
+  .progress-wrap { flex: 1; }
+  .progress-label { font-size: 11px; color: var(--text-dim); margin-bottom: 6px; }
+
+  .progress-bar {
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+    cursor: pointer;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: var(--gold);
+    border-radius: 2px;
+    width: 0%;
+    transition: width 0.5s linear;
+  }
+
+  .time-label { font-size: 11px; color: var(--text-dim); }
+
+  /* ─── STORY BOTTOM ACTIONS ─── */
+  .story-actions {
+    display: flex;
+    gap: 8px;
+    padding: 0 22px 12px;
+    flex-wrap: wrap;
+  }
+
+  /* ─── LOADING SCREEN ─── */
+  #s-loading .load-center {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px;
+    text-align: center;
+  }
+
+  .spin-stars {
+    font-size: 56px;
+    margin-bottom: 28px;
+    animation: spin-pulse 3s ease-in-out infinite;
+  }
+
+  @keyframes spin-pulse {
+    0%, 100% { transform: scale(1) rotate(0deg); filter: drop-shadow(0 0 10px rgba(232,201,122,0.3)); }
+    50% { transform: scale(1.08) rotate(15deg); filter: drop-shadow(0 0 24px rgba(232,201,122,0.6)); }
+  }
+
+  .dots {
+    display: flex;
+    gap: 8px;
+    margin: 24px 0;
+  }
+
+  .dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--gold);
+    animation: bop 1.4s ease-in-out infinite;
+    opacity: 0.4;
+  }
+
+  .dot:nth-child(2) { animation-delay: 0.2s; background: var(--lilac); }
+  .dot:nth-child(3) { animation-delay: 0.4s; background: var(--rose); }
+
+  @keyframes bop {
+    0%, 80%, 100% { transform: translateY(0); opacity: 0.4; }
+    40% { transform: translateY(-10px); opacity: 1; }
+  }
+
+  /* ─── LIBRARY ─── */
+  .lib-card {
+    background: var(--mist2);
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    padding: 16px 18px;
+    margin-bottom: 12px;
+    cursor: pointer;
+    transition: border-color 0.18s, background 0.18s;
+  }
+
+  .lib-card:hover { border-color: var(--border2); background: var(--mist); }
+  .lib-card:active { transform: scale(0.99); }
+
+  .lib-title {
+    font-family: 'Fraunces', serif;
+    font-size: 16px;
+    font-weight: 300;
+    color: var(--text);
+    margin-bottom: 3px;
+  }
+
+  .lib-meta { font-size: 11px; color: var(--text-dim); margin-bottom: 12px; }
+
+  .lib-btns { display: flex; gap: 8px; }
+
+  /* ─── SETTINGS ─── */
+  .settings-group {
+    background: var(--mist2);
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    margin-bottom: 16px;
+    overflow: hidden;
+  }
+
+  .settings-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 15px 18px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .settings-row:last-child { border-bottom: none; }
+  .settings-row-label { font-size: 14px; color: var(--text); }
+  .settings-row-val { font-size: 13px; color: var(--text-dim); }
+
+  .toggle {
+    width: 44px;
+    height: 26px;
+    border-radius: var(--r-full);
+    background: var(--lilac-mid);
+    position: relative;
+    cursor: pointer;
+    transition: background 0.2s;
+    border: none;
+    flex-shrink: 0;
+  }
+
+  .toggle::after {
+    content: '';
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: white;
+    top: 3px;
+    right: 3px;
+    transition: right 0.2s, left 0.2s;
+  }
+
+  .toggle.off { background: var(--mist); border: 1px solid var(--border2); }
+  .toggle.off::after { right: auto; left: 3px; }
+
+  /* ─── ILLUSTRATION SCREEN ─── */
+  .illus-frame {
+    margin: 12px 22px;
+    border-radius: var(--r-lg);
+    overflow: hidden;
+    background: var(--mist);
+    border: 1px solid var(--border);
+    aspect-ratio: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+
+  .illus-scene {
+    text-align: center;
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* ─── TOAST ─── */
+  .toast {
+    position: fixed;
+    bottom: 100px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: rgba(232,201,122,0.15);
+    border: 1px solid rgba(232,201,122,0.4);
+    color: var(--gold);
+    padding: 10px 20px;
+    border-radius: var(--r-full);
+    font-size: 13px;
+    font-weight: 500;
+    opacity: 0;
+    transition: opacity 0.3s, transform 0.3s;
+    z-index: 100;
+    white-space: nowrap;
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* ─── WELCOME SPARKLES ─── */
+  .sparkle {
+    position: absolute;
+    pointer-events: none;
+    animation: sparkle-anim 2s ease-in-out infinite alternate;
+  }
+
+  @keyframes sparkle-anim {
+    from { opacity: 0.2; transform: scale(0.8); }
+    to { opacity: 0.8; transform: scale(1.1); }
+  }
+
+  /* ─── SHARE MODAL ─── */
+  .wave-bar {
+    flex: 1;
+    min-width: 3px;
+    background: var(--gold);
+    border-radius: 2px;
+    opacity: 0.7;
+    animation: wave-anim 0.6s ease-in-out infinite alternate;
+  }
+  .wave-bar:nth-child(2n)   { animation-delay: 0.1s; animation-duration: 0.7s; }
+  .wave-bar:nth-child(3n)   { animation-delay: 0.2s; animation-duration: 0.5s; }
+  .wave-bar:nth-child(4n)   { animation-delay: 0.3s; animation-duration: 0.8s; }
+  .wave-bar:nth-child(5n)   { animation-delay: 0.15s; animation-duration: 0.65s; }
+  @keyframes wave-anim {
+    from { height: 4px; }
+    to   { height: 32px; }
+  }
+    .modal-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(7,7,26,0.85);
+    z-index: 20;
+    display: flex;
+    align-items: flex-end;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s;
+    backdrop-filter: blur(6px);
+  }
+
+  .modal-overlay.open {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  .wave-bar {
+    width: 4px;
+    flex: 1;
+    background: var(--gold);
+    border-radius: 2px;
+    opacity: 0.6;
+    animation: wave 0.8s ease-in-out infinite alternate;
+  }
+  .wave-bar:nth-child(odd)  { animation-delay: 0.1s; }
+  .wave-bar:nth-child(3n)   { animation-delay: 0.2s; }
+  .wave-bar:nth-child(4n)   { animation-delay: 0.35s; }
+  @keyframes wave {
+    from { height: 4px; }
+    to   { height: 28px; }
+  }
+
+    .modal-sheet {
+    width: 100%;
+    background: linear-gradient(175deg, #1a1a3a, #0f0f22);
+    border: 1px solid var(--border2);
+    border-bottom: none;
+    border-radius: var(--r-xl) var(--r-xl) 0 0;
+    padding: 24px 24px 40px;
+    transform: translateY(100%);
+    transition: transform 0.3s cubic-bezier(0.34, 1.4, 0.64, 1);
+  }
+
+  .modal-overlay.open .modal-sheet {
+    transform: translateY(0);
+  }
+
+  .sheet-handle {
+    width: 40px;
+    height: 4px;
+    background: var(--border2);
+    border-radius: 2px;
+    margin: 0 auto 24px;
+  }
+
+  .share-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin: 20px 0;
+  }
+
+  .share-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    font-size: 12px;
+    font-family: 'DM Sans', sans-serif;
+    -webkit-tap-highlight-color: transparent;
+    transition: color 0.15s;
+  }
+
+  .share-btn:hover { color: var(--text); }
+
+  .share-icon {
+    width: 52px;
+    height: 52px;
+    border-radius: var(--r-md);
+    background: var(--mist);
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    transition: background 0.15s, border-color 0.15s;
+  }
+
+  .share-btn:hover .share-icon {
+    background: var(--glass);
+    border-color: var(--border2);
+  }
+</style>
+</head>
+<body>
+<div class="app">
+<div class="phone">
+
+  <!-- Stars -->
+  <div class="starfield" id="starfield"></div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <!-- Share Modal -->
+  <div class="modal-overlay" id="share-modal" onclick="closeShare(event)">
+    <div class="modal-sheet">
+      <div class="sheet-handle"></div>
+      <h3>Share this story ✨</h3>
+      <p style="margin-top: 6px;">Send a little magic to other parents</p>
+      <div class="share-grid">
+        <button class="share-btn" onclick="doShare('Messages')"><div class="share-icon">💬</div>Messages</button>
+        <button class="share-btn" onclick="doShare('WhatsApp')"><div class="share-icon">🟢</div>WhatsApp</button>
+        <button class="share-btn" onclick="doShare('Email')"><div class="share-icon">📧</div>Email</button>
+        <button class="share-btn" onclick="doShare('Copy link')"><div class="share-icon">🔗</div>Copy link</button>
+      </div>
+      <button class="btn btn-ghost" onclick="closeShare()">Cancel</button>
+    </div>
+  </div>
+
+  <!-- ══════════ SCREEN: PAYWALL ══════════ -->
+  <div class="screen active" id="s-paywall">
+    <div class="status">
+      <span>9:41</span>
+      <span class="status-brand">Dreamweave</span>
+      <span>☽</span>
+    </div>
+    <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 22px;text-align:center;">
+      <div style="font-size:60px;margin-bottom:20px;filter:drop-shadow(0 0 24px rgba(232,201,122,0.4));animation:float 4s ease-in-out infinite;">🌙</div>
+      <h1 style="margin-bottom:8px;">Dreamweave</h1>
+      <p style="margin-bottom:28px;max-width:280px;">Magical AI bedtime stories, personalised for your child — every single night.</p>
+
+      <!-- Free trial counter -->
+      <div id="trial-banner" style="background:var(--lilac-dim);border:1px solid var(--lilac-mid);border-radius:14px;padding:12px 20px;margin-bottom:24px;display:none;">
+        <div style="font-size:13px;color:var(--lilac);font-weight:500;" id="trial-count-text">3 free stories remaining</div>
+        <div style="font-size:11px;color:var(--text-dim);margin-top:3px;">No account needed — start right now</div>
+      </div>
+
+      <!-- What you get -->
+      <div style="background:var(--mist);border:1px solid var(--border);border-radius:18px;padding:18px 20px;margin-bottom:24px;text-align:left;width:100%;">
+        <div style="font-size:11px;color:var(--text-dim);letter-spacing:0.1em;text-transform:uppercase;margin-bottom:12px;">What you get</div>
+        <div style="display:flex;flex-direction:column;gap:9px;">
+          <div style="display:flex;align-items:center;gap:10px;font-size:13px;color:var(--text);">
+            <span style="color:var(--gold);">✓</span> Unlimited AI stories in 12+ languages
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;font-size:13px;color:var(--text);">
+            <span style="color:var(--gold);">✓</span> Personalised with your child's name
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;font-size:13px;color:var(--text);">
+            <span style="color:var(--gold);">✓</span> Lullaby maker &amp; audio narration
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;font-size:13px;color:var(--text);">
+            <span style="color:var(--gold);">✓</span> Multiple child profiles
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;font-size:13px;color:var(--text);">
+            <span style="color:var(--gold);">✓</span> Cancel anytime — no lock-in
+          </div>
+        </div>
+      </div>
+
+      <!-- Price -->
+      <div style="margin-bottom:20px;">
+        <div style="display:flex;align-items:flex-end;justify-content:center;gap:4px;line-height:1;">
+          <span style="font-family:'Fraunces',serif;font-size:52px;font-weight:300;color:var(--gold);">$3.99</span>
+          <span style="font-size:14px;color:var(--text-dim);margin-bottom:10px;">/month</span>
+        </div>
+        <div style="font-size:12px;color:var(--text-dim);margin-top:6px;">cancel anytime · billed in USD · all currencies accepted</div>
+        <div style="font-size:11px;color:var(--text-dim);margin-top:4px;">≈ £3.15 · ≈ €3.70 per month</div>
+      </div>
+    </div>
+
+    <div style="padding:0 22px 36px;display:flex;flex-direction:column;gap:10px;">
+      <button class="btn btn-gold" id="buy-btn" onclick="startCheckout()">
+        ✨ Start for $3.99/month
+      </button>
+      <button class="btn btn-ghost" id="try-btn" onclick="startFreeTrial()" style="display:none;">
+        Try free — 3 stories first
+      </button>
+      <div id="paywall-status" style="font-size:12px;color:var(--text-dim);text-align:center;min-height:18px;"></div>
+    </div>
+  </div>
+
+  <!-- ══════════ SCREEN: PAYMENT SUCCESS ══════════ -->
+  <div class="screen" id="s-success">
+    <div class="status">
+      <span>9:41</span>
+      <span class="status-brand">Dreamweave</span>
+      <span>☽</span>
+    </div>
+    <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 22px;text-align:center;">
+      <div style="font-size:72px;margin-bottom:24px;animation:float 4s ease-in-out infinite;">🎉</div>
+      <h2 style="margin-bottom:8px;">You're all set!</h2>
+      <p style="margin-bottom:32px;max-width:260px;">Your subscription is active. Dreamweave is unlocked — enjoy unlimited stories every night.</p>
+      <button class="btn btn-gold" onclick="go('s-welcome')">Start creating stories →</button>
+    </div>
+  </div>
+
+  <!-- ══════════ SCREEN: WELCOME ══════════ -->
+  <div class="screen" id="s-welcome">
+    <div class="status">
+      <span>9:41</span>
+      <span class="status-brand">Dreamweave</span>
+      <span>☽</span>
+    </div>
+    <div class="hero">
+      <div class="moon-glow">🌙</div>
+      <h1>Create <em>magical</em><br>bedtime stories</h1>
+      <p style="margin-top: 12px; max-width: 280px;">Personalised tales written by AI — every night a new adventure for your child.</p>
+    </div>
+    <div class="actions">
+      <button class="btn btn-gold" onclick="go('s-profile')">Get started →</button>
+      <div class="divider">already have an account</div>
+      <button class="btn btn-ghost" onclick="go('s-profile')">Log in</button>
+      <button class="btn btn-text" onclick="go('s-generator')">Continue as guest</button>
+    </div>
+  </div>
+
+  <!-- ══════════ SCREEN: CHILD PROFILE ══════════ -->
+  <div class="screen" id="s-profile">
+    <div class="status">
+      <span>9:41</span>
+      <span class="status-brand">Dreamweave</span>
+      <span>☽</span>
+    </div>
+    <div class="scroll-area" style="padding-top:0;">
+      <div class="top-row">
+        <button class="btn btn-icon" onclick="go('s-welcome')">←</button>
+        <h2 id="profile-title">Add child</h2>
+      </div>
+      <p style="margin-bottom:16px;">Every child in the profile can be a hero in tonight's story.</p>
+
+      <span class="label" style="margin-top:0;">Name</span>
+      <input class="input" type="text" id="child-name" placeholder="e.g. Alex">
+
+      <span class="label">Age</span>
+      <select class="input" id="child-age">
+        <option>2–3 years</option>
+        <option selected>4–5 years</option>
+        <option>6–7 years</option>
+        <option>8–10 years</option>
+      </select>
+
+      <span class="label">Gender (for voice matching)</span>
+      <div class="chips" id="gender-chips" style="margin-top:8px;">
+        <div class="chip on" onclick="pickGender(this)" data-val="female">👧 Girl</div>
+        <div class="chip" onclick="pickGender(this)" data-val="male">👦 Boy</div>
+        <div class="chip" onclick="pickGender(this)" data-val="neutral">🧒 Prefer not to say</div>
+      </div>
+
+      <span class="label">Favourite things</span>
+      <div class="chips" id="fav-chips" style="margin-top:8px;">
+        <div class="chip on" onclick="toggleChip(this)">🦕 Dinosaurs</div>
+        <div class="chip" onclick="toggleChip(this)">👸 Princesses</div>
+        <div class="chip" onclick="toggleChip(this)">🚀 Space</div>
+        <div class="chip" onclick="toggleChip(this)">🦸 Superheroes</div>
+        <div class="chip" onclick="toggleChip(this)">🐉 Dragons</div>
+        <div class="chip" onclick="toggleChip(this)">🌊 Ocean</div>
+        <div class="chip" onclick="toggleChip(this)">🧙 Magic</div>
+        <div class="chip" onclick="toggleChip(this)">🦄 Unicorns</div>
+      </div>
+      <div style="height:24px;"></div>
+    </div>
+    <div style="padding: 8px 22px 32px; flex-shrink:0; display:flex; flex-direction:column; gap:10px;">
+      <button class="btn btn-gold" onclick="saveProfile()">Save child ✓</button>
+      <button class="btn btn-ghost" id="delete-profile-btn" style="display:none;" onclick="deleteProfile()">Remove this child</button>
+    </div>
+  </div>
+
+  <!-- ══════════ SCREEN: GENERATOR ══════════ -->
+  <div class="screen" id="s-generator">
+    <div class="status" style="flex-shrink:0;">
+      <span>9:41</span>
+      <span class="status-brand">Dreamweave</span>
+      <span>☽</span>
+    </div>
+    <div class="scroll-area" style="padding-top: 16px;">
+      <h2 style="margin-bottom: 4px;">Tonight's story</h2>
+      <p style="margin-bottom: 16px;">Choose the ingredients for your tale.</p>
+
+      <!-- Children pills — dynamically rendered -->
+      <div id="gen-children-list" style="display:flex;flex-direction:column;gap:8px;margin-bottom:4px;"></div>
+      <button class="btn btn-ghost" style="padding:9px;font-size:13px;margin-bottom:12px;" onclick="addNewChild()">+ Add another child to this story</button>
+
+      <!-- Mode toggle -->
+      <div style="display:flex;gap:8px;margin-bottom:16px;" id="mode-toggle">
+        <button id="mode-quick-btn" onclick="setStoryMode('quick')"
+          style="flex:1;padding:10px;border-radius:50px;border:1px solid var(--gold);background:var(--gold-dim);color:var(--gold);font-size:13px;font-weight:500;cursor:pointer;font-family:'DM Sans',sans-serif;transition:all 0.15s;">
+          ✨ Quick picks
+        </button>
+        <button id="mode-custom-btn" onclick="setStoryMode('custom')"
+          style="flex:1;padding:10px;border-radius:50px;border:1px solid var(--border2);background:var(--mist);color:var(--text-muted);font-size:13px;font-weight:500;cursor:pointer;font-family:'DM Sans',sans-serif;transition:all 0.15s;">
+          ✏️ Custom prompt
+        </button>
+      </div>
+
+      <!-- QUICK PICKS PANEL -->
+      <div id="panel-quick">
+        <span class="label" style="margin-top:0;">Story theme</span>
+        <div class="chips" id="theme-chips">
+          <div class="chip on gold-on" onclick="pickTheme(this)">🦕 Dinosaurs</div>
+          <div class="chip" onclick="pickTheme(this)">👸 Princess</div>
+          <div class="chip" onclick="pickTheme(this)">🚀 Space</div>
+          <div class="chip" onclick="pickTheme(this)">🦸 Superheroes</div>
+          <div class="chip" onclick="pickTheme(this)">🐉 Dragons</div>
+          <div class="chip" onclick="pickTheme(this)">🌊 Ocean</div>
+          <div class="chip" onclick="pickTheme(this)">🧙 Magic</div>
+          <div class="chip" onclick="pickTheme(this)">🦄 Unicorns</div>
+        </div>
+      </div>
+
+      <!-- CUSTOM PROMPT PANEL -->
+      <div id="panel-custom" style="display:none;">
+        <span class="label" style="margin-top:0;">Describe your story</span>
+        <textarea id="custom-prompt" class="input" rows="5"
+          placeholder="e.g. A classic Brothers Grimm fairy tale where Alex discovers a magic mirror in the forest that shows them their bravest self…
+
+Or: A funny story where Alex and their dog go on a pizza-delivery adventure to the moon.
+
+Or: A calming bedtime story about floating on clouds above a quiet village."
+          style="border-radius:14px;resize:none;line-height:1.6;font-size:14px;padding:14px 16px;"></textarea>
+
+        <span class="label">Inspiration — tap to use</span>
+        <div class="chips" id="prompt-chips" style="margin-top:8px;">
+          <div class="chip" onclick="usePromptIdea(this)">📖 Classic fairy tale</div>
+          <div class="chip" onclick="usePromptIdea(this)">🌙 Dreamland adventure</div>
+          <div class="chip" onclick="usePromptIdea(this)">🐾 Talking animals</div>
+          <div class="chip" onclick="usePromptIdea(this)">🏰 Medieval kingdom</div>
+          <div class="chip" onclick="usePromptIdea(this)">🌊 Underwater world</div>
+          <div class="chip" onclick="usePromptIdea(this)">🚀 Sci-fi future</div>
+          <div class="chip" onclick="usePromptIdea(this)">🧁 Sweet candy land</div>
+          <div class="chip" onclick="usePromptIdea(this)">🎠 Enchanted circus</div>
+          <div class="chip" onclick="usePromptIdea(this)">🌿 Tiny world in a garden</div>
+          <div class="chip" onclick="usePromptIdea(this)">🦸 Superhero origin story</div>
+        </div>
+      </div>
+
+      <span class="label">Language</span>
+      <div class="chips" id="lang-chips" style="overflow-x:auto;flex-wrap:nowrap;padding-bottom:4px;">
+        <div class="chip on gold-on" onclick="pickLang(this)" data-lang="en" data-label="English">🇬🇧 English</div>
+        <div class="chip" onclick="pickLang(this)" data-lang="es" data-label="Español">🇪🇸 Español</div>
+        <div class="chip" onclick="pickLang(this)" data-lang="fr" data-label="Français">🇫🇷 Français</div>
+        <div class="chip" onclick="pickLang(this)" data-lang="de" data-label="Deutsch">🇩🇪 Deutsch</div>
+        <div class="chip" onclick="pickLang(this)" data-lang="it" data-label="Italiano">🇮🇹 Italiano</div>
+        <div class="chip" onclick="pickLang(this)" data-lang="pt" data-label="Português">🇧🇷 Português</div>
+        <div class="chip" onclick="pickLang(this)" data-lang="nl" data-label="Nederlands">🇳🇱 Nederlands</div>
+        <div class="chip" onclick="pickLang(this)" data-lang="pl" data-label="Polski">🇵🇱 Polski</div>
+        <div class="chip" onclick="pickLang(this)" data-lang="ro" data-label="Română">🇷🇴 Română</div>
+        <div class="chip" onclick="pickLang(this)" data-lang="ar" data-label="العربية">🇸🇦 العربية</div>
+        <div class="chip" onclick="pickLang(this)" data-lang="zh" data-label="中文">🇨🇳 中文</div>
+        <div class="chip" onclick="pickLang(this)" data-lang="ja" data-label="日本語">🇯🇵 日本語</div>
+        <div class="chip" onclick="pickLang(this)" data-lang="hi" data-label="हिन्दी">🇮🇳 हिन्दी</div>
+      </div>
+
+      <span class="label">Lesson / moral</span>
+      <select class="input" id="lesson">
+        <option>Be kind to others</option>
+        <option>Be brave</option>
+        <option>Share with friends</option>
+        <option>Never give up</option>
+        <option>Honesty is the best policy</option>
+        <option>Believe in yourself</option>
+        <option>It's okay to ask for help</option>
+        <option>Friendship is a superpower</option>
+      </select>
+
+      <span class="label">Story length</span>
+      <div class="chips" id="len-chips">
+        <div class="chip" onclick="pickLen(this)">Short · 2 min</div>
+        <div class="chip on" onclick="pickLen(this)">Medium · 5 min</div>
+        <div class="chip" onclick="pickLen(this)">Long · 10 min</div>
+      </div>
+
+      <div style="height: 24px;"></div>
+    </div>
+    <div style="padding: 12px 22px 12px; flex-shrink: 0;">
+      <button class="btn btn-gold" onclick="generateStory()">✨ Generate story</button>
+    </div>
+    <nav class="nav">
+      <button class="nav-item on" onclick="go('s-generator')"><span class="ni">✨</span>Create</button>
+      <button class="nav-item" onclick="go('s-song')"><span class="ni">🎵</span>Songs</button>
+      <button class="nav-item" onclick="go('s-library')"><span class="ni">📚</span>Library</button>
+      <button class="nav-item" onclick="go('s-settings')"><span class="ni">⚙️</span>Settings</button>
+    </nav>
+  </div>
+
+  <!-- ══════════ SCREEN: LOADING ══════════ -->
+  <div class="screen" id="s-loading">
+    <div class="status" style="flex-shrink:0;">
+      <span>9:41</span>
+      <span class="status-brand">Dreamweave</span>
+      <span id="stream-lang-badge" style="font-size:11px;color:var(--text-dim);">✨</span>
+    </div>
+    <div class="load-center">
+      <div class="spin-stars">🌟</div>
+      <h2 id="stream-title">Writing your story…</h2>
+      <p id="load-sub" style="margin-top:8px;max-width:260px;text-align:center;" id="stream-status">The magic is being written just for you</p>
+      <div class="dots" style="margin:24px 0;">
+        <div class="dot"></div>
+        <div class="dot"></div>
+        <div class="dot"></div>
+      </div>
+      <div style="width:200px;height:3px;background:var(--border);border-radius:2px;overflow:hidden;">
+        <div id="stream-progress" style="height:100%;background:var(--gold);border-radius:2px;width:0%;transition:width 1s linear;"></div>
+      </div>
+      <p style="font-family:'Fraunces',serif;font-style:italic;font-size:14px;color:var(--text-dim);margin-top:20px;">"Once upon a time…"</p>
+    </div>
+  </div>
+
+  <!-- ══════════ SCREEN: READING ══════════ -->
+  <div class="screen" id="s-reading">
+    <div class="status" style="flex-shrink:0; padding-bottom: 10px;">
+      <button class="btn btn-icon" onclick="go('s-generator')" style="width: 32px; height: 32px; font-size: 14px;">←</button>
+      <span class="status-brand">Dreamweave</span>
+      <button class="btn btn-icon" onclick="openShare()" style="width: 32px; height: 32px; font-size: 14px;">↗</button>
+    </div>
+    <div style="padding: 0 22px 10px; flex-shrink: 0;">
+      <div id="r-title" style="font-family: 'Fraunces', serif; font-size: 19px; font-weight: 300; color: var(--text); line-height: 1.3;">Alex and the Friendly Dinosaur</div>
+      <div id="r-meta" style="font-size: 11px; color: var(--text-dim); margin-top: 4px;">Dinosaurs · Be kind · 5 min</div>
+    </div>
+    <div class="story-scroll" id="story-scroll">
+      <p class="story-text" id="story-body">Loading your story…</p>
+    </div>
+    <!-- Voice picker row -->
+    <div style="padding: 0 22px 8px; flex-shrink:0;">
+      <div style="display:flex; gap:8px; overflow-x:auto; padding-bottom:4px; scrollbar-width:none;" id="voice-chips-row">
+        <!-- voice chips rendered by JS -->
+      </div>
+    </div>
+
+    <!-- Non-English voice warning — shown when no native voice installed -->
+    <div id="reading-voice-warning" style="display:none;margin:0 22px 8px;padding:12px 14px;background:rgba(232,201,122,0.08);border:1px solid rgba(232,201,122,0.3);border-radius:14px;font-size:11px;color:var(--gold);line-height:1.7;flex-shrink:0;">
+    </div>
+
+    <div class="audio-player">
+      <button class="play-circle" id="play-btn" onclick="togglePlay()">▶</button>
+      <div class="progress-wrap">
+        <div class="progress-label" id="player-label">Pick a voice above, then tap ▶</div>
+        <div class="progress-bar" onclick="seekAudio(event)">
+          <div class="progress-fill" id="prog-fill"></div>
+        </div>
+      </div>
+      <span class="time-label" id="time-label">0:00</span>
+    </div>
+    <div class="story-actions">
+      <button class="btn btn-sm btn-ghost" id="save-btn" onclick="saveStory()">⭐ Save</button>
+      <button class="btn btn-sm btn-ghost" onclick="go('s-illus')">🎨 Illustrate</button>
+      <button class="btn btn-sm btn-ghost" onclick="openShare()">↗ Share</button>
+      <button class="btn btn-sm btn-ghost" onclick="go('s-generator')">↺ New</button>
+    </div>
+    <nav class="nav">
+      <button class="nav-item" onclick="go('s-generator')"><span class="ni">✨</span>Create</button>
+      <button class="nav-item" onclick="go('s-song')"><span class="ni">🎵</span>Songs</button>
+      <button class="nav-item" onclick="go('s-library')"><span class="ni">📚</span>Library</button>
+      <button class="nav-item" onclick="go('s-settings')"><span class="ni">⚙️</span>Settings</button>
+    </nav>
+  </div>
+
+  <!-- ══════════ SCREEN: ILLUSTRATION ══════════ -->
+  <div class="screen" id="s-illus">
+    <div class="status" style="flex-shrink:0;">
+      <button class="btn btn-icon" onclick="go('s-reading')" style="width: 32px; height: 32px; font-size: 14px;">←</button>
+      <span class="status-brand">Dreamweave</span>
+      <span style="font-size: 12px; color: var(--text-dim);">🎨</span>
+    </div>
+    <div style="padding: 0 22px 8px; flex-shrink: 0;">
+      <h2>Scene illustration</h2>
+      <p id="illus-caption" style="margin-top: 4px;">A magical moment from your story</p>
+    </div>
+    <div class="illus-frame" id="illus-frame">
+      <canvas id="illus-canvas" style="position: absolute; inset: 0; width: 100%; height: 100%;"></canvas>
+      <div class="illus-scene" id="illus-scene">
+        <div style="font-size: 100px; filter: drop-shadow(0 8px 32px rgba(232,201,122,0.35)); position: relative; z-index:1;" id="illus-emoji">🦕</div>
+        <div style="position: absolute; bottom: 30px; right: 36px; font-size: 48px; opacity: 0.7;" id="illus-child">🧒</div>
+        <div style="position: absolute; top: 28px; right: 28px; font-size: 28px; opacity: 0.4; animation: sparkle-anim 2s 0.5s infinite alternate;">⭐</div>
+        <div style="position: absolute; top: 40px; left: 28px; font-size: 22px; opacity: 0.3; animation: sparkle-anim 2.5s infinite alternate;">✨</div>
+        <div style="position: absolute; bottom: 24px; left: 32px; font-size: 24px; opacity: 0.3; animation: sparkle-anim 3s 1s infinite alternate;">🌿</div>
+      </div>
+    </div>
+    <div style="padding: 0 22px; display: flex; flex-direction: column; gap: 10px;">
+      <button class="btn btn-gold" onclick="showToast('📥 Illustration saved to your library!')">⬇ Save illustration</button>
+      <button class="btn btn-ghost" onclick="regenIllus()">🔄 Regenerate scene</button>
+    </div>
+  </div>
+
+  <!-- ══════════ SCREEN: LIBRARY ══════════ -->
+  <div class="screen" id="s-library">
+    <div class="status" style="flex-shrink:0;">
+      <span>9:41</span>
+      <span class="status-brand">Dreamweave</span>
+      <span>☽</span>
+    </div>
+    <div class="scroll-area" style="padding-top: 12px;">
+      <h2 style="margin-bottom: 4px;">Story library</h2>
+      <p style="margin-bottom: 20px;" id="lib-subtitle">Alex's adventures</p>
+
+      <div id="lib-stories">
+        <!-- default stories, more added on save -->
+      </div>
+
+      <div style="height: 16px;"></div>
+    </div>
+    <div style="padding: 8px 22px 12px; flex-shrink: 0;">
+      <button class="btn btn-gold" onclick="go('s-generator')">✨ Create new story</button>
+    </div>
+    <nav class="nav">
+      <button class="nav-item" onclick="go('s-generator')"><span class="ni">✨</span>Create</button>
+      <button class="nav-item" onclick="go('s-song')"><span class="ni">🎵</span>Songs</button>
+      <button class="nav-item on" onclick="go('s-library')"><span class="ni">📚</span>Library</button>
+      <button class="nav-item" onclick="go('s-settings')"><span class="ni">⚙️</span>Settings</button>
+    </nav>
+  </div>
+
+  <!-- ══════════ SCREEN: SETTINGS ══════════ -->
+  <div class="screen" id="s-settings">
+    <div class="status" style="flex-shrink:0;">
+      <span>9:41</span>
+      <span class="status-brand">Dreamweave</span>
+      <span>☽</span>
+    </div>
+    <div class="scroll-area" style="padding-top: 12px;">
+      <h2 style="margin-bottom: 20px;">Settings</h2>
+
+      <span class="label" style="margin-top: 0;">Story preferences</span>
+      <div class="settings-group">
+        <div class="settings-row">
+          <span class="settings-row-label">Story length</span>
+          <span class="settings-row-val">Medium · 5 min</span>
+        </div>
+
+        <div class="settings-row" style="flex-direction:column;align-items:flex-start;gap:8px;padding:14px 18px;">
+          <span class="settings-row-label">Story language</span>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;" id="lang-chips">
+            <div class="chip on" onclick="pickLang(this)" data-lang="en" data-label="English">🇬🇧 English</div>
+            <div class="chip" onclick="pickLang(this)" data-lang="es" data-label="Español">🇪🇸 Español</div>
+            <div class="chip" onclick="pickLang(this)" data-lang="fr" data-label="Français">🇫🇷 Français</div>
+            <div class="chip" onclick="pickLang(this)" data-lang="de" data-label="Deutsch">🇩🇪 Deutsch</div>
+            <div class="chip" onclick="pickLang(this)" data-lang="it" data-label="Italiano">🇮🇹 Italiano</div>
+            <div class="chip" onclick="pickLang(this)" data-lang="pt" data-label="Português">🇵🇹 Português</div>
+            <div class="chip" onclick="pickLang(this)" data-lang="nl" data-label="Nederlands">🇳🇱 Nederlands</div>
+            <div class="chip" onclick="pickLang(this)" data-lang="pl" data-label="Polski">🇵🇱 Polski</div>
+        <div class="chip" onclick="pickLang(this)" data-lang="ro" data-label="Română">🇷🇴 Română</div>
+            <div class="chip" onclick="pickLang(this)" data-lang="sv" data-label="Svenska">🇸🇪 Svenska</div>
+            <div class="chip" onclick="pickLang(this)" data-lang="ja" data-label="日本語">🇯🇵 日本語</div>
+            <div class="chip" onclick="pickLang(this)" data-lang="zh" data-label="中文">🇨🇳 中文</div>
+            <div class="chip" onclick="pickLang(this)" data-lang="ar" data-label="العربية">🇸🇦 العربية</div>
+            <div class="chip" onclick="pickLang(this)" data-lang="hi" data-label="हिन्दी">🇮🇳 हिन्दी</div>
+            <div class="chip" onclick="pickLang(this)" data-lang="ko" data-label="한국어">🇰🇷 한국어</div>
+            <div class="chip" onclick="pickLang(this)" data-lang="tr" data-label="Türkçe">🇹🇷 Türkçe</div>
+            <div class="chip" onclick="pickLang(this)" data-lang="ru" data-label="Русский">🇷🇺 Русский</div>
+          </div>
+        </div>
+        <div class="settings-row">
+          <span class="settings-row-label">Auto-play audio</span>
+          <button class="toggle" onclick="this.classList.toggle('off')"></button>
+        </div>
+        <div class="settings-row">
+          <span class="settings-row-label">Include illustration</span>
+          <button class="toggle" onclick="this.classList.toggle('off')"></button>
+        </div>
+      </div>
+
+      <span class="label">Child profiles</span>
+      <div class="settings-group" id="settings-children-list">
+        <!-- rendered by JS -->
+      </div>
+
+      <span class="label">Narrator voice</span>
+      <div class="settings-group">
+        <!-- ElevenLabs API key row -->
+        <div style="padding:14px 18px;border-bottom:1px solid var(--border);">
+          <div style="font-size:13px;color:var(--text);margin-bottom:8px;font-weight:500;">🔑 ElevenLabs API key <span style="font-size:11px;color:var(--text-dim);font-weight:400;">(optional — for premium voices &amp; cloning)</span></div>
+          <input type="password" id="el-api-key" class="input" placeholder="Paste key from elevenlabs.io/app/settings"
+            oninput="onApiKeyChange(this.value)" style="font-size:13px;margin-bottom:6px;">
+          <div style="font-size:11px;color:var(--text-dim);">Free: 10,000 chars/mo · <span style="color:var(--lilac);cursor:pointer;" onclick="window.open('https://elevenlabs.io','_blank')">Get free key →</span></div>
+        </div>
+        <!-- Voice chips -->
+        <div style="padding:14px 18px;border-bottom:1px solid var(--border);">
+          <div style="font-size:13px;color:var(--text);margin-bottom:10px;font-weight:500;">Choose narrator voice</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;" id="settings-voice-chips">
+            <!-- rendered by JS -->
+          </div>
+        </div>
+        <div class="settings-row">
+          <span class="settings-row-label">Preview narrator</span>
+          <button class="btn btn-sm btn-ghost" onclick="testVoice()" style="font-size:12px;padding:6px 14px;">▶ Play</button>
+        </div>
+        <div id="lang-voice-warning" style="display:none;padding:12px 18px;font-size:11px;color:var(--gold);line-height:1.6;border-top:1px solid var(--border);">
+          ⚠ Pentru cea mai bună pronunție în română, instalați vocea română pe dispozitiv.<br>
+          iPhone: Setări → Accesibilitate → Conținut vorbit → Voci → Română.<br>
+          Android: Setări → Gestionare generală → Limbă → Text-to-speech → Instalați vocea română.
+        </div>
+      </div>
+
+      <span class="label">🎤 Clone your voice</span>
+      <div class="settings-group">
+        <div style="padding:14px 18px;border-bottom:1px solid var(--border);">
+          <p style="font-size:12px;color:var(--text-dim);line-height:1.6;margin-bottom:10px;">Record ~60 seconds of your voice reading aloud. ElevenLabs clones it — your children hear <em>you</em> telling every story, even when you're not there.</p>
+          <div id="clone-status" style="font-size:12px;margin-bottom:10px;color:var(--text-dim);">Add your ElevenLabs API key above to enable cloning.</div>
+          <button class="btn btn-ghost" id="clone-btn" onclick="startVoiceClone()" style="font-size:13px;padding:11px;">🎙 Record &amp; clone my voice</button>
+        </div>
+
+        <!-- Recording active -->
+        <div style="padding:14px 18px;display:none;" id="recording-ui">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
+            <div style="width:10px;height:10px;border-radius:50%;background:#e24b4a;flex-shrink:0;animation:bop 0.8s ease-in-out infinite;"></div>
+            <span style="font-size:13px;color:var(--text);font-weight:500;">Recording…</span>
+            <span id="rec-timer" style="font-size:12px;color:var(--text-dim);margin-left:auto;font-variant-numeric:tabular-nums;">0:00</span>
+          </div>
+          <div style="display:flex;align-items:flex-end;gap:3px;height:36px;margin-bottom:12px;overflow:hidden;" id="waveform">
+            <div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div>
+            <div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div>
+            <div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div>
+            <div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div>
+            <div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div>
+          </div>
+          <div style="background:var(--mist);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:12px;">
+            <p style="font-size:12px;font-style:italic;color:var(--text-muted);line-height:1.75;">
+              "Once upon a time, in a land where the stars danced softly and the moon wore a silver crown, there lived a child who loved adventures more than anything in the whole wide world. Every single evening, they would sit by the bedroom window and watch the sky turn from golden orange to deep, velvety blue. They always wondered what magic might be waiting just beyond the garden gate, beyond the old oak tree, and beyond the sparkling stream. One warm evening, a tiny golden glow appeared beneath the oak tree at the bottom of the garden. The child rubbed both eyes and looked again — yes, it was definitely there. A soft light, pulsing gently like a little heartbeat. Without wasting a single second, the child pulled on little boots and tiptoed outside into the cool evening air, heart full of wonder and courage."
+            </p>
+          </div>
+          <button class="btn btn-gold" onclick="stopRecording()" style="font-size:13px;padding:11px;">⏹ Stop &amp; clone my voice</button>
+        </div>
+
+        <!-- Uploading state -->
+        <div style="padding:20px 18px;display:none;text-align:center;" id="uploading-ui">
+          <div class="dots" style="justify-content:center;margin-bottom:10px;">
+            <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+          </div>
+          <div style="font-size:13px;color:var(--text);">Cloning your voice…</div>
+          <div style="font-size:11px;color:var(--text-dim);margin-top:4px;">Usually takes 15–30 seconds</div>
+        </div>
+      </div>
+
+      <span class="label">🎵 Song generation (Suno AI)</span>
+      <div class="settings-group">
+        <div class="settings-row" style="flex-direction:column;align-items:flex-start;gap:12px;padding:16px 18px;">
+          <span class="settings-row-label">Suno API key</span>
+          <input type="password" id="suno-api-key" class="input" placeholder="Your Suno API key"
+            oninput="onSunoKeyChange(this.value)" style="font-size:13px;">
+          <span style="font-size:11px;color:var(--text-dim);">Generates real sung audio with melody &amp; instruments · <span style="color:var(--lilac);cursor:pointer;" onclick="openLink('https://suno.com')">Get key at suno.com →</span></span>
+          <div id="suno-status" style="font-size:12px;color:var(--text-dim);">No key — songs will show lyrics only.</div>
+        </div>
+      </div>
+
+      <span class="label">Account</span>
+      <div class="settings-group">
+        <div class="settings-row">
+          <span class="settings-row-label">Notifications</span>
+          <button class="toggle on" onclick="this.classList.toggle('off')"></button>
+        </div>
+        <div class="settings-row">
+          <span class="settings-row-label">Subscription</span>
+          <span class="settings-row-val" style="color: var(--gold);">Free plan</span>
+        </div>
+      </div>
+
+      <button class="btn btn-ghost" style="margin-bottom: 24px;" onclick="showToast('👋 Signed out — goodnight!')">Sign out</button>
+    </div>
+    <nav class="nav">
+      <button class="nav-item" onclick="go('s-generator')"><span class="ni">✨</span>Create</button>
+      <button class="nav-item" onclick="go('s-song')"><span class="ni">🎵</span>Songs</button>
+      <button class="nav-item" onclick="go('s-library')"><span class="ni">📚</span>Library</button>
+      <button class="nav-item on" onclick="go('s-settings')"><span class="ni">⚙️</span>Settings</button>
+    </nav>
+  </div>
+
+
+  <!-- ══════════ SCREEN: SONG GENERATOR ══════════ -->
+  <div class="screen" id="s-song">
+    <div class="status" style="flex-shrink:0;">
+      <span>9:41</span>
+      <span class="status-brand">Dreamweave</span>
+      <span>☽</span>
+    </div>
+    <div class="scroll-area" style="padding-top:16px;">
+      <h2 style="margin-bottom:4px;">Lullaby maker</h2>
+      <p style="margin-bottom:20px;">Write a personalised song for tonight.</p>
+
+      <span class="label" style="margin-top:0;">Song style</span>
+      <div class="chips" id="song-style-chips">
+        <div class="chip on gold-on" onclick="pickSongStyle(this)">🌙 Lullaby</div>
+        <div class="chip" onclick="pickSongStyle(this)">🌿 Folk</div>
+        <div class="chip" onclick="pickSongStyle(this)">⭐ Pop</div>
+        <div class="chip" onclick="pickSongStyle(this)">🎠 Waltz</div>
+        <div class="chip" onclick="pickSongStyle(this)">🌊 Soft rock</div>
+        <div class="chip" onclick="pickSongStyle(this)">🎹 Classical</div>
+      </div>
+
+      <span class="label">Mood / theme</span>
+      <div class="chips" id="song-mood-chips">
+        <div class="chip on" onclick="pickSongMood(this)">😴 Sleepy</div>
+        <div class="chip" onclick="pickSongMood(this)">🦋 Magical</div>
+        <div class="chip" onclick="pickSongMood(this)">💪 Brave</div>
+        <div class="chip" onclick="pickSongMood(this)">🌈 Happy</div>
+        <div class="chip" onclick="pickSongMood(this)">🤗 Loved</div>
+      </div>
+
+      <span class="label">Include</span>
+      <div class="chips" id="song-include-chips">
+        <div class="chip on" onclick="toggleChip(this)">Child's name</div>
+        <div class="chip" onclick="toggleChip(this)">Favourite animal</div>
+        <div class="chip on" onclick="toggleChip(this)">Dreams & stars</div>
+        <div class="chip" onclick="toggleChip(this)">Family love</div>
+        <div class="chip" onclick="toggleChip(this)">Adventure</div>
+      </div>
+
+      <span class="label">For</span>
+      <div id="song-children-list" style="display:flex;flex-direction:column;gap:8px;margin-top:8px;"></div>
+
+      <div style="height:20px;"></div>
+    </div>
+    <div style="padding:8px 22px 12px;flex-shrink:0;">
+      <button class="btn btn-gold" onclick="generateSong()">🎵 Write my lullaby</button>
+    </div>
+    <nav class="nav">
+      <button class="nav-item" onclick="go('s-generator')"><span class="ni">✨</span>Create</button>
+      <button class="nav-item on" onclick="go('s-song')"><span class="ni">🎵</span>Songs</button>
+      <button class="nav-item" onclick="go('s-library')"><span class="ni">📚</span>Library</button>
+      <button class="nav-item" onclick="go('s-settings')"><span class="ni">⚙️</span>Settings</button>
+    </nav>
+  </div>
+
+  <!-- ══════════ SCREEN: SONG LOADING ══════════ -->
+  <div class="screen" id="s-song-loading">
+    <div class="status">
+      <span>9:41</span>
+      <span class="status-brand">Dreamweave</span>
+      <span>☽</span>
+    </div>
+    <div class="load-center">
+      <div style="font-size:56px;margin-bottom:24px;animation:spin-pulse 3s ease-in-out infinite;">🎵</div>
+      <h2>Writing your lullaby…</h2>
+      <p id="song-load-sub" style="margin-top:8px;max-width:240px;">The melody is being crafted</p>
+      <div class="dots" style="margin:24px 0;">
+        <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+      </div>
+      <p style="font-family:'Fraunces',serif;font-style:italic;font-size:15px;color:var(--text-dim);">"Hush now, little one…"</p>
+    </div>
+  </div>
+
+  <!-- ══════════ SCREEN: SONG PLAYING ══════════ -->
+  <div class="screen" id="s-song-play">
+    <div class="status" style="flex-shrink:0;padding-bottom:10px;">
+      <button class="btn btn-icon" onclick="go('s-song')" style="width:32px;height:32px;font-size:14px;">←</button>
+      <span class="status-brand">Dreamweave</span>
+      <button class="btn btn-icon" onclick="openShare()" style="width:32px;height:32px;font-size:14px;">↗</button>
+    </div>
+
+    <!-- Song title + meta -->
+    <div style="padding:0 22px 10px;flex-shrink:0;text-align:center;">
+      <div style="font-size:40px;margin-bottom:8px;" id="song-emoji-display">🌙</div>
+      <div id="song-title-display" style="font-family:'Fraunces',serif;font-size:20px;font-weight:300;color:var(--text);line-height:1.3;">Lullaby</div>
+      <div id="song-meta-display" style="font-size:11px;color:var(--text-dim);margin-top:4px;">Lullaby · Sleepy</div>
+    </div>
+
+    <!-- Lyrics sheet -->
+    <div class="story-scroll" id="lyrics-scroll" style="margin:0 22px 10px;">
+      <div id="lyrics-body" style="font-family:'Fraunces',serif;font-size:15px;font-weight:300;color:var(--text);line-height:2.0;white-space:pre-wrap;text-align:center;">
+        Loading lyrics…
+      </div>
+    </div>
+
+    <!-- ElevenLabs note / audio status -->
+    <div id="song-audio-note" style="margin:0 22px 8px;padding:10px 14px;background:var(--mist);border:1px solid var(--border);border-radius:12px;font-size:12px;color:var(--text-dim);text-align:center;flex-shrink:0;">
+      Loading…
+    </div>
+
+    <!-- Player -->
+    <div class="audio-player" style="margin:0 22px 8px;">
+      <button class="play-circle" id="song-play-btn" onclick="toggleSong()">▶</button>
+      <div class="progress-wrap">
+        <div class="progress-label" id="song-player-label">Tap ▶ to sing</div>
+        <div class="progress-bar">
+          <div class="progress-fill" id="song-prog-fill"></div>
+        </div>
+      </div>
+      <span class="time-label" id="song-time-label">0:00</span>
+    </div>
+
+    <div style="padding:0 22px 8px;display:flex;gap:8px;flex-shrink:0;">
+      <button class="btn btn-sm btn-ghost" id="song-save-btn" onclick="saveSong()">⭐ Save</button>
+      <button class="btn btn-sm btn-ghost" onclick="openShare()">↗ Share</button>
+      <button class="btn btn-sm btn-ghost" onclick="go('s-song')">↺ New song</button>
+    </div>
+
+    <nav class="nav">
+      <button class="nav-item" onclick="go('s-generator')"><span class="ni">✨</span>Create</button>
+      <button class="nav-item on" onclick="go('s-song')"><span class="ni">🎵</span>Songs</button>
+      <button class="nav-item" onclick="go('s-library')"><span class="ni">📚</span>Library</button>
+      <button class="nav-item" onclick="go('s-settings')"><span class="ni">⚙️</span>Settings</button>
+    </nav>
+  </div>
+
+</div><!-- /phone -->
+</div><!-- /app -->
+<script>
+// ══════════════════════════════════════════════════════════
+//  DREAMWEAVE — SPEECH ENGINE v8
+//  ElevenLabs primary + Browser WSP fallback
+//  Voice cloning, 12 named voices, character cast
+// ══════════════════════════════════════════════════════════
+
+// ─── ELEVENLABS VOICE LIBRARY ────────────────────────────
+const EL_VOICES = [
+  // ── Female voices ──
+  { id:'EXAVITQu4vr4xnSDxMaL', name:'Sarah',    gender:'female', style:'Warm · Storyteller',   emoji:'👩',  group:'female' },
+  { id:'21m00Tcm4TlvDq8ikWAM', name:'Rachel',   gender:'female', style:'Calm · Gentle',         emoji:'👩‍🦰', group:'female' },
+  { id:'MF3mGyEYCl7XYWbV9V6O', name:'Elli',     gender:'female', style:'Young · Bright',        emoji:'👧',  group:'female' },
+  { id:'jsCqWAovK2LkecY7zXl4', name:'Freya',    gender:'female', style:'Warm · British',        emoji:'🏴󠁧󠁢󠁥󠁮󠁧󠁿', group:'female' },
+  { id:'oWAxZDx7w5VEj9dCyTzz', name:'Grace',    gender:'female', style:'Soft · Soothing',       emoji:'🌙',  group:'female' },
+  { id:'z9fAnlkpzviPz146aGWa', name:'Glinda',   gender:'female', style:'Magical · Whimsical',   emoji:'✨',  group:'female' },
+  { id:'FGY2WhTYpPnrIDTdsKH5', name:'Laura',    gender:'female', style:'Upbeat · Friendly',     emoji:'😊',  group:'female' },
+  { id:'XrExE9yKIg1WjnnlVkGX', name:'Matilda',  gender:'female', style:'Warm · Australian',     emoji:'🌺',  group:'female' },
+  { id:'pFZP5JQG7iQjIQuC4Bku', name:'Lily',     gender:'female', style:'Warm · British',        emoji:'🌸',  group:'female' },
+  { id:'XB0fDUnXU5powFXDhCwa', name:'Charlotte', gender:'female', style:'Seductive · Tender',   emoji:'💫',  group:'female' },
+  // ── Male voices ──
+  { id:'VR6AewLTigWG4xSOukaG', name:'Arnold',   gender:'male',   style:'Deep · Authoritative',  emoji:'👨',  group:'male' },
+  { id:'pNInz6obpgDQGcFmaJgB', name:'Adam',     gender:'male',   style:'Warm · Friendly',       emoji:'👨‍🦱', group:'male' },
+  { id:'onwK4e9ZLuTAKqWW03F9', name:'Daniel',   gender:'male',   style:'British · Calm',        emoji:'🎩',  group:'male' },
+  { id:'TxGEqnHWrfWFTfGW9XjX', name:'Josh',     gender:'male',   style:'Young · Energetic',     emoji:'👦',  group:'male' },
+  { id:'flq6f7yk4E4fJM5XTYuZ', name:'Michael',  gender:'male',   style:'Deep · Soothing',       emoji:'🌟',  group:'male' },
+  { id:'nPczCjzI2devNBz1zQrb', name:'Brian',    gender:'male',   style:'Mature · Storyteller',  emoji:'📖',  group:'male' },
+  { id:'N2lVS1w4EtoT3dr4eOWO', name:'Callum',   gender:'male',   style:'Intense · Confident',   emoji:'🦁',  group:'male' },
+  { id:'IKne3meq5aSn9XLyUdCD', name:'Charlie',  gender:'male',   style:'Natural · Casual',      emoji:'😄',  group:'male' },
+  { id:'ODq5zdhy99nene361QZxd', name:'Patrick',  gender:'male',   style:'Friendly · Southern',   emoji:'🤠',  group:'male' },
+  { id:'g5CIjZEefAph4nQFvHAz', name:'Ethan',    gender:'male',   style:'Soft · Gentle',         emoji:'🌿',  group:'male' },
+];
+
+// ─── TTS STATE ───────────────────────────────────────────
+const tts = {
+  elApiKey:        localStorage.getItem('el_api_key') || '',
+  narratorVoiceId: localStorage.getItem('el_narrator_id') || '',
+  clonedVoiceId:   localStorage.getItem('el_cloned_id') || null,
+  clonedVoiceName: localStorage.getItem('el_cloned_name') || null,
+  useCloned:       localStorage.getItem('el_use_cloned') === 'true',
+  currentAudio:    null,
+};
+
+// ─── BROWSER WSP POOL ────────────────────────────────────
+const wsp = { all:[], female:[], male:[], ready:false };
+
+const WSP_PROFILES = {
+  narrator:      { rate:0.72, pitch:1.00, volume:1.00 },
+  narrator_open: { rate:0.65, pitch:1.05, volume:1.00 },
+  narrator_end:  { rate:0.55, pitch:0.90, volume:0.82 },
+  female_1:      { rate:0.80, pitch:1.35, volume:1.00 },
+  female_2:      { rate:0.75, pitch:1.20, volume:0.95 },
+  female_3:      { rate:0.85, pitch:1.50, volume:1.00 },
+  male_1:        { rate:0.68, pitch:0.60, volume:1.00 },
+  male_2:        { rate:0.78, pitch:0.75, volume:1.00 },
+  male_3:        { rate:0.85, pitch:0.50, volume:0.95 },
+  child_f:       { rate:0.88, pitch:1.60, volume:1.00 },
+  child_m:       { rate:0.88, pitch:0.90, volume:1.00 },
+};
+const F_CHAR_PROFILES = ['female_1','female_2','female_3','child_f'];
+const M_CHAR_PROFILES = ['male_1','male_2','male_3','child_m'];
+
+const WSP_NARRATOR_PROFILES = [
+  // ── Female-leaning ──
+  { id:'wsp_0',  name:'Gentle',    style:'Slow · Warm',       emoji:'🌙', rate:0.72, pitch:1.00, group:'female' },
+  { id:'wsp_1',  name:'Cosy',      style:'Soft · Tender',     emoji:'🕯️', rate:0.68, pitch:1.10, group:'female' },
+  { id:'wsp_2',  name:'Dreamy',    style:'Airy · Floaty',     emoji:'☁️', rate:0.65, pitch:1.20, group:'female' },
+  { id:'wsp_3',  name:'Bright',    style:'Clear · Warm',      emoji:'⭐', rate:0.76, pitch:1.32, group:'female' },
+  { id:'wsp_4',  name:'Sweet',     style:'Light · Playful',   emoji:'🌸', rate:0.78, pitch:1.45, group:'female' },
+  { id:'wsp_5',  name:'Fairy',     style:'High · Magical',    emoji:'✨', rate:0.80, pitch:1.60, group:'female' },
+  // ── Male-leaning ──
+  { id:'wsp_6',  name:'Deep',      style:'Rich · Calm',       emoji:'🌊', rate:0.70, pitch:0.78, group:'male' },
+  { id:'wsp_7',  name:'Hushed',    style:'Quiet · Sleepy',    emoji:'😴', rate:0.60, pitch:0.88, group:'male' },
+  { id:'wsp_8',  name:'Wise',      style:'Slow · Storyteller',emoji:'📖', rate:0.65, pitch:0.70, group:'male' },
+  { id:'wsp_9',  name:'Warm',      style:'Friendly · Steady', emoji:'🔥', rate:0.73, pitch:0.92, group:'male' },
+  { id:'wsp_10', name:'Grand',     style:'Low · Majestic',    emoji:'👑', rate:0.62, pitch:0.60, group:'male' },
+  { id:'wsp_11', name:'Lively',    style:'Upbeat · Energetic',emoji:'🎉', rate:0.82, pitch:1.05, group:'male' },
+];
+
+const F_HINTS = ['samantha','karen','moira','tessa','fiona','kate','amy','emma',
+  'nora','susan','hazel','zira','victoria','serena','allison',
+  'google uk english female','google us english female','female'];
+const M_HINTS = ['daniel','fred','thomas','oliver','george','rishi','lee',
+  'microsoft david','microsoft mark','microsoft james','aaron',
+  'google uk english male','google us english male','male'];
+
+function loadWSP() {
+  const all = window.speechSynthesis.getVoices();
+  if (!all.length) return;
+
+  const en  = all.filter(v => /^en/i.test(v.lang));
+  wsp.all    = en.length ? en : all;
+  wsp.female = wsp.all.filter(v => F_HINTS.some(h => v.name.toLowerCase().includes(h)));
+  wsp.male   = wsp.all.filter(v => M_HINTS.some(h => v.name.toLowerCase().includes(h)));
+  if (!wsp.female.length) wsp.female = wsp.all.filter((_,i) => i%2===0);
+  if (!wsp.male.length)   wsp.male   = wsp.all.filter((_,i) => i%2===1);
+  if (!wsp.male.length)   wsp.male   = wsp.all;
+
+  // Build voiced-by-lang map for non-English narration
+  wsp.byLang = {};
+  all.forEach(v => {
+    const code = v.lang.split(/[-_]/)[0].toLowerCase();
+    if (!wsp.byLang[code]) wsp.byLang[code] = [];
+    wsp.byLang[code].push(v);
+  });
+
+  wsp.ready = true;
+  if (!tts.elApiKey) renderVoiceChips();
+}
+window.speechSynthesis.onvoiceschanged = loadWSP;
+loadWSP(); setTimeout(loadWSP,300); setTimeout(loadWSP,1000);
+
+// ─── VOICE UI ────────────────────────────────────────────
+function getAllVoices() {
+  if (tts.elApiKey) {
+    const voices = [...EL_VOICES];
+    if (tts.clonedVoiceId) {
+      voices.unshift({ id:tts.clonedVoiceId, name:tts.clonedVoiceName||'My Voice',
+        gender:'female', style:'Your cloned voice', emoji:'🎤', isClone:true });
+    }
+    return voices;
+  }
+  return WSP_NARRATOR_PROFILES;
+}
+
+function renderVoiceChips() {
+  const voices = getAllVoices();
+  const curId  = tts.useCloned && tts.clonedVoiceId ? tts.clonedVoiceId
+               : tts.narratorVoiceId || (voices[0]?.id || '');
+
+  const chip = (v) =>
+    '<div class="chip ' + (v.id===curId?'gold-on':'') + '" ' +
+    'style="flex-shrink:0;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 12px;min-width:68px;" ' +
+    'onclick="pickVoice(\'' + v.id + '\')">' +
+      '<span style="font-size:18px;">' + v.emoji + '</span>' +
+      '<span style="font-size:12px;font-weight:500;">' + v.name + '</span>' +
+      '<span style="font-size:9px;color:var(--text-dim);text-align:center;line-height:1.2;">' + v.style + '</span>' +
+    '</div>';
+
+  const label = (txt) =>
+    '<div style="font-size:9px;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-dim);' +
+    'font-weight:500;padding:8px 2px 2px;flex-basis:100%;">' + txt + '</div>';
+
+  function buildHTML(list) {
+    const cloned  = list.filter(v => v.isClone);
+    const females = list.filter(v => !v.isClone && (v.group==='female' || v.gender==='female'));
+    const males   = list.filter(v => !v.isClone && (v.group==='male'   || v.gender==='male'));
+    let html = '';
+    if (cloned.length)  html += label('⭐ Your voice') + cloned.map(chip).join('');
+    if (females.length) html += label('👩 Female voices') + females.map(chip).join('');
+    if (males.length)   html += label('👨 Male voices')   + males.map(chip).join('');
+    return html;
+  }
+
+  ['voice-chips-row','settings-voice-chips'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.style.flexWrap = 'wrap';
+    el.innerHTML = buildHTML(voices);
+  });
+
+  if (!tts.narratorVoiceId && voices.length) {
+    tts.narratorVoiceId = voices[0].id;
+  }
+}
+
+function pickVoice(voiceId) {
+  const voice = getAllVoices().find(v => v.id === voiceId);
+  if (!voice) return;
+  if (voice.isClone) {
+    tts.useCloned = true;
+    localStorage.setItem('el_use_cloned','true');
+  } else {
+    tts.narratorVoiceId = voiceId;
+    tts.useCloned = false;
+    localStorage.setItem('el_narrator_id', voiceId);
+    localStorage.setItem('el_use_cloned','false');
+  }
+  renderVoiceChips();
+  // Preview
+  const name    = state.children?.[0]?.name || 'your child';
+  const preview = `Once upon a time, ${name} began a magical adventure under a sky full of stars.`;
+  if (tts.elApiKey) {
+    speakEL(preview, voiceId);
+  } else {
+    window.speechSynthesis.cancel();
+    const prof = WSP_NARRATOR_PROFILES.find(p => p.id === voiceId) || WSP_NARRATOR_PROFILES[0];
+    const utt  = new SpeechSynthesisUtterance(preview);
+    // Pick a device voice that matches the profile's preferred gender
+    const pool = prof.preferGender === 'male' ? wsp.male : wsp.female;
+    if (pool.length) utt.voice = pool[0];
+    else if (wsp.all.length) utt.voice = wsp.all[0];
+    utt.rate = prof.rate; utt.pitch = prof.pitch; utt.volume = 1.0;
+    window.speechSynthesis.speak(utt);
+  }
+}
+
+function activeNarratorId() {
+  return (tts.useCloned && tts.clonedVoiceId) ? tts.clonedVoiceId : tts.narratorVoiceId;
+}
+
+function activeWSPProfile() {
+  const prof = WSP_NARRATOR_PROFILES.find(p => p.id === tts.narratorVoiceId);
+  return prof
+    ? { rate:prof.rate, pitch:prof.pitch, volume:1.0, preferGender: prof.preferGender }
+    : WSP_PROFILES.narrator;
+}
+
+// Get the right device voice for current WSP narrator profile
+function activeWSPVoice() {
+  const prof = WSP_NARRATOR_PROFILES.find(p => p.id === tts.narratorVoiceId);
+  const pref = prof?.preferGender || 'female';
+  const pool = pref === 'male' ? wsp.male : wsp.female;
+  return pool[0] || wsp.all[0] || null;
+}
+
+// Get the best device voice for a given language code and gender preference
+function voiceForLang(langCode, preferGender) {
+  if (!langCode || langCode === 'en') return activeWSPVoice();
+  const pool = (wsp.byLang || {})[langCode] || [];
+  if (!pool.length) return null;  // no native voice found
+  if (preferGender === 'male') {
+    const male = pool.filter(v => M_HINTS.some(h => v.name.toLowerCase().includes(h)));
+    if (male.length) return male[0];
+  }
+  if (preferGender === 'female') {
+    const female = pool.filter(v => F_HINTS.some(h => v.name.toLowerCase().includes(h)));
+    if (female.length) return female[0];
+  }
+  return pool[0];
+}
+
+function hasVoiceForLang(langCode) {
+  if (!langCode || langCode === 'en') return true;
+  return ((wsp.byLang || {})[langCode] || []).length > 0;
+}
+
+// Instructions for installing voices per OS
+const VOICE_INSTALL_GUIDE = {
+  'ro': {
+    name: 'Română',
+    ios:     'Setări → Accesibilitate → Conținut citit cu voce tare → Voci → Română → descarcă o voce',
+    android: 'Setări → Accesibilitate → Text-to-speech → Motor Google → Setări → Limbă → Română',
+    windows: 'Setări → Oră și limbă → Vorbire → Adaugă voci → caută Română',
+    mac:     'Preferințe sistem → Accesibilitate → Conținut citit cu voce tare → Gestionează voci → Română',
+  },
+  'es': { name:'Español',
+    ios:'Configuración → Accesibilidad → Contenido hablado → Voces → Español',
+    android:'Ajustes → Accesibilidad → Texto a voz → Configuración → Idioma → Español',
+    windows:'Configuración → Hora e idioma → Voz → Agregar voces → busca Español',
+    mac:'Preferencias del sistema → Accesibilidad → Voz → Administrar voces → Español' },
+  'fr': { name:'Français',
+    ios:'Réglages → Accessibilité → Contenu énoncé → Voix → Français',
+    android:'Paramètres → Accessibilité → Synthèse vocale → Paramètres → Langue → Français',
+    windows:'Paramètres → Heure et langue → Voix → Ajouter des voix → cherche Français',
+    mac:'Préférences Système → Accessibilité → Voix → Gérer les voix → Français' },
+  'de': { name:'Deutsch',
+    ios:'Einstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen → Deutsch',
+    android:'Einstellungen → Bedienungshilfen → Text-zu-Sprache → Einstellungen → Sprache → Deutsch',
+    windows:'Einstellungen → Uhrzeit und Sprache → Sprache → Stimmen hinzufügen → Deutsch',
+    mac:'Systemeinstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen verwalten → Deutsch' },
+};
+
+// Full BCP-47 lang tag for SpeechSynthesisUtterance.lang
+const LANG_BCP47 = {
+  'en':'en-GB','ro':'ro-RO','es':'es-ES','fr':'fr-FR','de':'de-DE',
+  'it':'it-IT','pt':'pt-BR','nl':'nl-NL','pl':'pl-PL','ar':'ar-SA',
+  'zh':'zh-CN','ja':'ja-JP','hi':'hi-IN',
+};
+function langTag(code) { return LANG_BCP47[code] || code; }
+
+function onApiKeyChange(val) {
+  tts.elApiKey = val.trim();
+  localStorage.setItem('el_api_key', tts.elApiKey);
+  const btn    = document.getElementById('clone-btn');
+  const status = document.getElementById('clone-status');
+  if (btn)    btn.disabled = !tts.elApiKey;
+  if (status) status.textContent = tts.elApiKey
+    ? '✅ API key saved — voice cloning enabled!' : 'Add your API key above to enable voice cloning.';
+  renderVoiceChips(); // switch between EL and WSP chips
+}
+
+function testVoice() {
+  const name = state.children?.[0]?.name || 'your child';
+  const lang = state.lang || 'en';
+
+  // Test sentence in the current story language
+  const TEST_SENTENCES = {
+    'ro': `A fost odată ca niciodată, ${name} a pornit într-o aventură magică.`,
+    'es': `Érase una vez, ${name} comenzó una aventura mágica.`,
+    'fr': `Il était une fois, ${name} commença une aventure magique.`,
+    'de': `Es war einmal, ${name} begann ein magisches Abenteuer.`,
+    'it': `C'era una volta, ${name} iniziò un'avventura magica.`,
+    'pt': `Era uma vez, ${name} começou uma aventura mágica.`,
+    'en': `Once upon a time, ${name} began a magical adventure.`,
+  };
+  const text = TEST_SENTENCES[lang] || TEST_SENTENCES['en'];
+
+  if (tts.elApiKey) {
+    speakEL(text, activeNarratorId());
+  } else {
+    window.speechSynthesis.cancel();
+    const prof    = activeWSPProfile();
+    const utt     = new SpeechSynthesisUtterance(text);
+    const native  = voiceForLang(lang, 'female');
+    utt.voice     = native || wsp.female[0] || wsp.all[0] || null;
+    utt.lang      = langTag(lang);
+    utt.rate      = prof.rate;
+    utt.pitch     = prof.pitch;
+    utt.volume    = 1.0;
+    window.speechSynthesis.speak(utt);
+  }
+}
+
+// ─── ELEVENLABS SPEAK ────────────────────────────────────
+async function speakEL(text, voiceId, rate=0.90) {
+  if (!tts.elApiKey) { speakWSPDirect(text); return; }
+  try {
+    const resp = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}`, {
+      method: 'POST',
+      headers: { 'xi-api-key':tts.elApiKey,'Content-Type':'application/json','Accept':'audio/mpeg' },
+      body: JSON.stringify({
+        text, model_id:'eleven_turbo_v2',
+        voice_settings:{ stability:0.55, similarity_boost:0.80, style:0.25, use_speaker_boost:true },
+      }),
+    });
+    if (!resp.ok) throw new Error('EL '+resp.status);
+    const blob  = await resp.blob();
+    const url   = URL.createObjectURL(blob);
+    const audio = new Audio(url);
+    audio.playbackRate = rate;
+    tts.currentAudio   = audio;
+    audio.onended = () => URL.revokeObjectURL(url);
+    audio.play();
+    return audio;
+  } catch(e) {
+    console.warn('EL error:', e.message);
+    speakWSPDirect(text);
+  }
+}
+
+function speakWSPDirect(text) {
+  const utt = new SpeechSynthesisUtterance(text);
+  if (wsp.female.length) utt.voice = wsp.female[0];
+  const p = activeWSPProfile();
+  utt.rate = p.rate; utt.pitch = p.pitch; utt.volume = 1.0;
+  window.speechSynthesis.speak(utt);
+}
+
+// ─── CHARACTER VOICE CAST ────────────────────────────────
+const charVoices   = {};
+const charProfiles = {};
+let charFIdx = 0, charMIdx = 0, charFPIdx = 0, charMPIdx = 0;
+
+function resetCharVoices() {
+  Object.keys(charVoices).forEach(k => delete charVoices[k]);
+  Object.keys(charProfiles).forEach(k => delete charProfiles[k]);
+  charFIdx = 0; charMIdx = 0; charFPIdx = 0; charMPIdx = 0;
+}
+
+function getCharELVoiceId(speaker, gender) {
+  if (charVoices[speaker]) return charVoices[speaker];
+  const narId  = activeNarratorId();
+  const pool   = EL_VOICES.filter(v => v.id !== narId && v.gender === gender);
+  const backup = EL_VOICES.filter(v => v.id !== narId);
+  const opts   = pool.length ? pool : backup;
+  charVoices[speaker] = opts[(gender==='male'?charMIdx++:charFIdx++) % opts.length].id;
+  return charVoices[speaker];
+}
+
+function getCharWSPProfile(speaker, gender) {
+  if (charProfiles[speaker]) return charProfiles[speaker];
+  const pool = gender==='male' ? M_CHAR_PROFILES : F_CHAR_PROFILES;
+  const idx  = gender==='male' ? charMPIdx++ : charFPIdx++;
+  charProfiles[speaker] = WSP_PROFILES[pool[idx % pool.length]];
+  return charProfiles[speaker];
+}
+
+// ─── STORY PARSER ────────────────────────────────────────
+const F_WORDS = ['she','her','queen','princess','girl','woman','lady','fairy',
+  'witch','mother','mom','mum','grandma','aunt','sister','daughter'];
+const M_WORDS = ['he','him','king','prince','boy','man','wizard','father',
+  'dad','grandpa','uncle','brother','son','knight','dragon','owl','bear','fox'];
+
+function detectGender(name, ctx) {
+  const child = state.children?.find(c => c.name.toLowerCase()===name.toLowerCase());
+  if (child) return child.gender==='male' ? 'male' : 'female';
+  const c=ctx.toLowerCase(), fs=F_WORDS.filter(w=>c.includes(w)).length, ms=M_WORDS.filter(w=>c.includes(w)).length;
+  return ms>fs ? 'male' : 'female';
+}
+
+function processText(t) {
+  t = t.replace(/\s*[—–]\s*/g,', ');
+  t = t.replace(/^(Once upon a time)([^,])/i,'$1, $2');
+  t = t.replace(/^(One (day|night|evening|morning))([^,])/i,'$1, $3');
+  t = t.replace(/^(Suddenly|Slowly|Quietly|Gently|Softly|Together|Finally|At last|Just then|Deep in|High above|Far away)([^,])/i,'$1, $2');
+  return t.trim();
+}
+
+function parseStory(storyText) {
+  const segs = [], paras = storyText.split(/\n\n+/), total = paras.length;
+  paras.forEach((para, pi) => {
+    const isOpening=pi===0, isEnding=pi>=total-2;
+    const sents = para.replace(/\p{Emoji}/gu,'').replace(/\s+/g,' ').trim()
+      .match(/[^.!?]+(?:[.!?]+["'\u2019\u201d]?\s*|$)/g) || [para];
+    sents.forEach((sent,si) => {
+      const s=sent.trim(); if(s.length<2) return;
+      const saidAfter  = s.match(/["\u201d]\s*(?:said|asked|whispered|cried|called|replied|shouted|murmured|sighed|laughed)\s+([A-Z][a-z]+)/);
+      const saidBefore = s.match(/\b([A-Z][a-z]+)\s+(?:said|asked|whispered|cried|called|replied|shouted|murmured|sighed|laughed)\b/);
+      const hasQuote   = /["\u201c\u201d]/.test(s);
+      const speaker    = saidAfter?.[1] || saidBefore?.[1] || null;
+      const ctx        = sents.slice(Math.max(0,si-3),si+3).join(' ');
+      if (hasQuote && speaker) {
+        const qm = s.match(/^([^"\u201c]*)["\u201c]([^"\u201d]*)["\u201d](.*)$/);
+        if (qm) {
+          if (qm[1].trim()) segs.push({text:processText(qm[1].trim()),isNarration:true,isOpening,isEnding});
+          segs.push({text:processText(qm[2].trim()),isNarration:false,speakerId:speaker,gender:detectGender(speaker,ctx),isOpening:false,isEnding});
+          if (qm[3].trim()) segs.push({text:processText(qm[3].trim()),isNarration:true,isOpening:false,isEnding});
+        } else {
+          segs.push({text:processText(s),isNarration:false,speakerId:speaker,gender:detectGender(speaker,ctx),isOpening,isEnding});
+        }
+      } else {
+        segs.push({text:processText(s),isNarration:true,isOpening,isEnding});
+      }
+    });
+    if (pi<total-1) segs.push({isPause:true,ms:900});
+  });
+  return segs;
+}
+
+// ─── PLAYBACK ENGINE ─────────────────────────────────────
+const player = { segs:[], idx:0, elapsed:0, tickTimer:null, active:false, pauseTimer:null };
+
+function resetPlayer() {
+  if (tts.currentAudio) { tts.currentAudio.pause(); tts.currentAudio=null; }
+  window.speechSynthesis.cancel();
+  clearInterval(player.tickTimer); clearTimeout(player.pauseTimer);
+  player.active=false; player.idx=0; player.elapsed=0; state.playing=false;
+  setBtn('▶'); setProgress(0); setTime('0:00');
+  setLabel('Pick a voice above, then tap ▶');
+}
+
+function togglePlay() {
+  if (!state.currentStory) return;
+  if (state.playing) {
+    if (tts.currentAudio) tts.currentAudio.pause();
+    window.speechSynthesis.cancel();
+    clearInterval(player.tickTimer); clearTimeout(player.pauseTimer);
+    state.playing=false; player.active=false;
+    setBtn('▶'); setLabel('Paused · tap to continue');
+  } else {
+    if (player.idx>0 && player.idx<player.segs.length) {
+      state.playing=true; player.active=true;
+      setBtn('⏸'); startTick(); playNext();
+    } else { startNarration(); }
+  }
+}
+
+function startNarration() {
+  if (tts.currentAudio) { tts.currentAudio.pause(); tts.currentAudio=null; }
+  window.speechSynthesis.cancel();
+  clearInterval(player.tickTimer); clearTimeout(player.pauseTimer);
+  resetCharVoices();
+  player._warnedNoVoice = false;
+  player.segs=parseStory(state.currentStory.body);
+  player.idx=0; player.elapsed=0; state.playing=true; player.active=true;
+  setBtn('⏸'); setLabel('🔊 Narrating your story…'); startTick(); playNext();
+}
+
+async function playNext() {
+  if (!player.active) return;
+  if (player.idx>=player.segs.length) {
+    clearInterval(player.tickTimer);
+    state.playing=false; player.active=false; player.idx=0;
+    setBtn('▶'); setProgress(100); setLabel('✓ Story complete — sweet dreams!'); return;
+  }
+  const seg=player.segs[player.idx];
+  setProgress(Math.min(player.idx/player.segs.length*100,99));
+  if (seg.isPause) { player.idx++; player.pauseTimer=setTimeout(playNext,seg.ms); return; }
+  const gapMs=seg.text.endsWith('?')?500:seg.text.endsWith('!')?480:seg.isEnding?700:seg.isNarration?380:420;
+  setLabel(seg.isNarration ? '🔊 Narrating…' : `🗣 ${seg.speakerId} speaking…`);
+
+  if (tts.elApiKey) {
+    const voiceId = seg.isNarration ? activeNarratorId() : getCharELVoiceId(seg.speakerId,seg.gender);
+    const rate    = seg.isEnding?0.80:seg.isOpening?0.85:0.90;
+    try {
+      const resp = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}`,{
+        method:'POST',
+        headers:{'xi-api-key':tts.elApiKey,'Content-Type':'application/json','Accept':'audio/mpeg'},
+        body:JSON.stringify({ text:seg.text, model_id:'eleven_turbo_v2',
+          voice_settings:{ stability:seg.isNarration?0.60:0.45, similarity_boost:0.80, style:seg.isNarration?0.20:0.40, use_speaker_boost:true }}),
+      });
+      if (!resp.ok) throw new Error('EL '+resp.status);
+      const blob=await resp.blob(), url=URL.createObjectURL(blob), audio=new Audio(url);
+      audio.playbackRate=rate; tts.currentAudio=audio;
+      audio.onended=()=>{ URL.revokeObjectURL(url); if(!player.active) return; player.idx++; player.pauseTimer=setTimeout(playNext,gapMs); };
+      audio.onerror=()=>{ if(!player.active) return; player.idx++; player.pauseTimer=setTimeout(playNext,100); };
+      if (player.active) audio.play();
+    } catch(e) { playSegWSP(seg,gapMs); }
+  } else { playSegWSP(seg,gapMs); }
+}
+
+function playSegWSP(seg, gapMs) {
+  // Current story language — default to English
+  const storyLang = (state.currentStory?.lang) || state.lang || 'en';
+  const isNonEnglish = storyLang !== 'en';
+
+  // No native voice installed → stop and warn once, don't play garbled audio
+  if (isNonEnglish && !hasVoiceForLang(storyLang) && !player._warnedNoVoice) {
+    player._warnedNoVoice = true;
+    clearInterval(player.tickTimer);
+    state.playing = false; player.active = false; player.idx = 0;
+    setBtn('▶'); setProgress(0);
+    showNoVoiceWarning(storyLang);
+    return;
+  }
+
+  let voiceObj = null;
+  let profile;
+
+  const nativeVoice = isNonEnglish ? voiceForLang(storyLang, seg.isNarration ? 'female' : seg.gender) : null;
+  const hasNative   = !!nativeVoice;
+
+  if (seg.isNarration) {
+    voiceObj = nativeVoice || wsp.female[0] || wsp.all[0] || null;
+    profile  = seg.isEnding  ? WSP_PROFILES.narrator_end
+             : seg.isOpening ? WSP_PROFILES.narrator_open
+             : activeWSPProfile();
+  } else {
+    voiceObj = nativeVoice || (seg.gender === 'male' ? wsp.male[0] : wsp.female[0]) || wsp.all[0] || null;
+    profile  = getCharWSPProfile(seg.speakerId, seg.gender);
+  }
+
+  const utt = new SpeechSynthesisUtterance(seg.text);
+
+  // Always set the language tag — this is the most important line for non-English
+  // It tells the browser to use native phonetics for that language
+  utt.lang = langTag(storyLang);
+
+  // If we have a native voice — assign it directly
+  if (hasNative) {
+    utt.voice = nativeVoice;
+  } else if (isNonEnglish) {
+    // No native voice installed. Don't assign any voice — let the browser
+    // pick the best available for utt.lang. On iOS this often triggers
+    // a downloaded voice. On desktop, setting no voice + correct lang
+    // gives better results than forcing an English voice.
+    // utt.voice intentionally NOT set here.
+  } else {
+    if (voiceObj) utt.voice = voiceObj;
+  }
+
+  // Rate: slower for non-English without a native voice (helps intelligibility)
+  const rateMultiplier = (isNonEnglish && !hasNative) ? 0.88 : 1.0;
+  utt.rate   = profile.rate * rateMultiplier;
+  utt.pitch  = profile.pitch;
+  utt.volume = profile.volume ?? 1.0;
+
+  utt.onend  = () => { if (!player.active) return; player.idx++; player.pauseTimer = setTimeout(playNext, gapMs); };
+  utt.onerror = (e) => { if (e.error==='interrupted'||e.error==='canceled') return; player.idx++; player.pauseTimer = setTimeout(playNext, 100); };
+  window.speechSynthesis.speak(utt);
+}
+
+function showNoVoiceWarning(langCode) {
+  const guide    = VOICE_INSTALL_GUIDE[langCode];
+  const langName = guide?.name || langCode.toUpperCase();
+  const ua       = navigator.userAgent || '';
+  const isIOS     = /iP(hone|ad|od)/i.test(ua);
+  const isAndroid = /Android/i.test(ua);
+  const isMac     = /Mac/i.test(ua) && !isIOS;
+
+  let step = '';
+  if (guide) {
+    if (isIOS)          step = guide.ios;
+    else if (isAndroid) step = guide.android;
+    else if (isMac)     step = guide.mac;
+    else                step = guide.windows;
+  }
+
+  const lbl = document.getElementById('player-label');
+  if (lbl) {
+    lbl.innerHTML =
+      '<div style="font-size:12px;line-height:1.7;text-align:left;">' +
+        '<span style="color:var(--gold);font-weight:500;display:block;margin-bottom:4px;">' +
+          '⚠ Nicio voce ' + langName + ' instalată' +
+        '</span>' +
+        '<span style="color:var(--text-muted);">Pentru a asculta povestea în ' + langName + ', instalează o voce nativă:</span>' +
+        (step ? '<br><span style="color:var(--text);margin-top:4px;display:block;">' + step + '</span>' : '') +
+        '<br><span style="color:var(--text-dim);font-size:11px;">Sau adaugă un ElevenLabs key în Setări pentru orice limbă.</span>' +
+      '</div>';
+  }
+  showToast('⚠ Voce ' + langName + ' lipsă — instalează-o din setările telefonului');
+}
+
+function startTick() {
+  clearInterval(player.tickTimer);
+  const t0=Date.now()-player.elapsed*1000;
+  player.tickTimer=setInterval(()=>{
+    if (!state.playing) return;
+    player.elapsed=(Date.now()-t0)/1000;
+    const m=Math.floor(player.elapsed/60),s=Math.floor(player.elapsed%60);
+    setTime(m+':'+s.toString().padStart(2,'0'));
+  },500);
+}
+
+function seekAudio() { showToast('Tap ▶ to restart the story'); }
+function setBtn(t)    { const e=document.getElementById('play-btn');    if(e) e.textContent=t; }
+function setProgress(p){const e=document.getElementById('prog-fill');  if(e) e.style.width=p+'%'; }
+function setTime(t)   { const e=document.getElementById('time-label'); if(e) e.textContent=t; }
+function setLabel(t)  { const e=document.getElementById('player-label');if(e) e.textContent=t; }
+
+// ─── VOICE CLONING ───────────────────────────────────────
+let mediaRecorder=null, recordedChunks=[];
+
+async function startVoiceClone() {
+  if (!tts.elApiKey) {
+    showToast('Add your ElevenLabs API key first!');
+    return;
+  }
+
+  // Check microphone permission
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    showToast('⚠ Microphone not supported in this browser');
+    return;
+  }
+
+  const statusEl = document.getElementById('clone-status');
+  const ui       = document.getElementById('recording-ui');
+  const cloneBtn = document.getElementById('clone-btn');
+
+  if (statusEl) statusEl.textContent = '🎙 Requesting microphone access…';
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+
+    // Show recording UI
+    if (ui) ui.style.display = '';
+    if (cloneBtn) cloneBtn.style.display = 'none';
+
+    recordedChunks = [];
+
+    // Pick best supported format
+    const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+      ? 'audio/webm;codecs=opus'
+      : MediaRecorder.isTypeSupported('audio/webm')
+      ? 'audio/webm'
+      : '';
+
+    mediaRecorder = mimeType
+      ? new MediaRecorder(stream, { mimeType })
+      : new MediaRecorder(stream);
+
+    mediaRecorder.ondataavailable = e => {
+      if (e.data && e.data.size > 0) recordedChunks.push(e.data);
+    };
+    mediaRecorder.onstop = uploadClone;
+
+    // Request data every second so we don't lose anything
+    mediaRecorder.start(1000);
+
+    if (statusEl) statusEl.textContent = '🔴 Recording… read the passage below naturally';
+
+    // Auto-stop after 3 minutes max
+    setTimeout(() => {
+      if (mediaRecorder && mediaRecorder.state === 'recording') stopRecording();
+    }, 180000);
+
+  } catch(err) {
+    if (statusEl) statusEl.textContent = '⚠ Could not access microphone';
+    if (cloneBtn) cloneBtn.style.display = '';
+    if (err.name === 'NotAllowedError') {
+      showToast('⚠ Microphone permission denied — allow it in browser settings');
+    } else if (err.name === 'NotFoundError') {
+      showToast('⚠ No microphone found on this device');
+    } else {
+      showToast('⚠ Microphone error: ' + err.message);
+    }
+  }
+}
+
+function stopRecording() {
+  if (!mediaRecorder || mediaRecorder.state === 'inactive') return;
+  mediaRecorder.stop();
+  // Stop all mic tracks to release the microphone
+  if (mediaRecorder.stream) {
+    mediaRecorder.stream.getTracks().forEach(t => t.stop());
+  }
+  const statusEl = document.getElementById('clone-status');
+  const ui       = document.getElementById('recording-ui');
+  const cloneBtn = document.getElementById('clone-btn');
+  if (statusEl) statusEl.textContent = '⏳ Processing and uploading to ElevenLabs…';
+  if (ui)       ui.style.display = 'none';
+  if (cloneBtn) { cloneBtn.style.display = ''; cloneBtn.disabled = false; }
+}
+
+async function uploadClone() {
+  try {
+    const blob=new Blob(recordedChunks,{type:'audio/webm'});
+    const fd=new FormData();
+    fd.append('name','My Dreamweave Voice');
+    fd.append('description','Cloned parent voice for bedtime stories');
+    fd.append('files',blob,'recording.webm');
+    fd.append('labels',JSON.stringify({use:'bedtime_stories'}));
+    const resp=await fetch('https://api.elevenlabs.io/v1/voices/add',{
+      method:'POST', headers:{'xi-api-key':tts.elApiKey}, body:fd,
+    });
+    if (!resp.ok) throw new Error('Upload failed '+resp.status);
+    const data=await resp.json();
+    tts.clonedVoiceId=data.voice_id; tts.clonedVoiceName='My Voice'; tts.useCloned=true;
+    localStorage.setItem('el_cloned_id',tts.clonedVoiceId);
+    localStorage.setItem('el_cloned_name',tts.clonedVoiceName);
+    localStorage.setItem('el_use_cloned','true');
+    renderVoiceChips();
+    const s=document.getElementById('clone-status');
+    if(s) s.textContent='✅ Your voice is ready! Selected as narrator.';
+    showToast('🎤 Voice cloned successfully!');
+  } catch(e) {
+    const statusEl = document.getElementById('clone-status');
+    const cloneBtn = document.getElementById('clone-btn');
+    if (statusEl) statusEl.textContent = '❌ Upload failed: ' + e.message + ' — check your ElevenLabs key and try again.';
+    if (cloneBtn) { cloneBtn.disabled = false; cloneBtn.style.display = ''; }
+    console.error('Clone error:', e);
+    showToast('❌ Voice clone failed — see status message');
+  }
+}
+
+// ─── RESTORE SAVED SETTINGS ──────────────────────────────
+// Run after DOM is parsed — script is at end of body so setTimeout(fn,0) is safe
+setTimeout(function restoreSettings() {
+  const key = localStorage.getItem('el_api_key');
+  if (key) {
+    tts.elApiKey = key;
+    const keyEl    = document.getElementById('el-api-key');
+    const cloneBtn = document.getElementById('clone-btn');
+    const statusEl = document.getElementById('clone-status');
+    if (keyEl)    keyEl.value    = key;
+    if (cloneBtn) cloneBtn.disabled = false;
+    if (statusEl) statusEl.textContent = '✅ API key saved — voice cloning enabled!';
+    renderVoiceChips();
+  }
+}, 0);
+
+setTimeout(renderVoiceChips, 150);
+
+// ══════════════════════════════════════════════════════════
+//  PAYWALL & MONETISATION
+// ══════════════════════════════════════════════════════════
+
+// IMPORTANT: Change this to your deployed Vercel URL
+const API_BASE = 'https://your-app.vercel.app';
+
+// Access state
+const access = {
+  token:       localStorage.getItem('dw_token') || null,
+  storiesUsed: parseInt(localStorage.getItem('dw_stories_used') || '0', 10),
+  freeLimit:   3,
+};
+
+function isUnlocked() {
+  return !!(access.token && (
+    access.token.startsWith('dw_paid_') ||
+    access.token.startsWith('dw_sub_')  ||  // subscription token
+    access.token.startsWith('dw_dev_')      // dev bypass
+  ));
+}
+
+function hasFreeTrial() {
+  return access.storiesUsed < access.freeLimit;
+}
+
+function remainingFree() {
+  return Math.max(0, access.freeLimit - access.storiesUsed);
+}
+
+// ─── PAYWALL INIT ─────────────────────────────────────────
+function initPaywall() {
+  // Check URL for Stripe success redirect
+  const params = new URLSearchParams(window.location.search);
+  const sessionId = params.get('session_id');
+  if (sessionId) {
+    verifyPayment(sessionId);
+    return;
+  }
+
+  // Already paid
+  if (isUnlocked()) {
+    go('s-welcome');
+    return;
+  }
+
+  // Show paywall
+  go('s-paywall');
+  setCurrency(selectedCurrency);
+
+  // Show free trial button if stories remain
+  const tryBtn = document.getElementById('try-btn');
+  const trialBanner = document.getElementById('trial-banner');
+  const countText   = document.getElementById('trial-count-text');
+
+  if (hasFreeTrial()) {
+    if (tryBtn)     tryBtn.style.display = '';
+    if (trialBanner) trialBanner.style.display = '';
+    if (countText)  countText.textContent =
+      remainingFree() + ' free ' + (remainingFree() === 1 ? 'story' : 'stories') + ' remaining';
+  }
+}
+
+const PRICES = { gbp: '£4.99', usd: '$4.99', eur: '€4.99' };
+let selectedCurrency = localStorage.getItem('dw_currency') || 'gbp';
+
+function setCurrency(cur) {
+  selectedCurrency = cur;
+  localStorage.setItem('dw_currency', cur);
+  const display = document.getElementById('price-display');
+  if (display) display.textContent = PRICES[cur] || '£4.99';
+  ['gbp','usd','eur'].forEach(c => {
+    const btn = document.getElementById('cur-' + c);
+    if (!btn) return;
+    btn.style.background = c === cur ? 'var(--gold-dim)' : 'var(--mist)';
+    btn.style.border     = c === cur ? '1px solid var(--gold)' : '1px solid var(--border2)';
+    btn.style.color      = c === cur ? 'var(--gold)' : 'var(--text-muted)';
+  });
+}
+
+// ─── STRIPE CHECKOUT ──────────────────────────────────────
+async function startCheckout() {
+  const statusEl = document.getElementById('paywall-status');
+  const buyBtn   = document.getElementById('buy-btn');
+  if (statusEl) statusEl.textContent = '⏳ Opening Stripe checkout…';
+  if (buyBtn)   buyBtn.disabled = true;
+
+  try {
+    const resp = await fetch(API_BASE + '/api/create-checkout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ currency: selectedCurrency }),
+    });
+    const data = await resp.json();
+    if (data.url) {
+      window.location.href = data.url;  // redirect to Stripe
+    } else {
+      throw new Error(data.error || 'Could not start checkout');
+    }
+  } catch(err) {
+    if (statusEl) statusEl.textContent = '⚠ ' + err.message;
+    if (buyBtn)   buyBtn.disabled = false;
+  }
+}
+
+async function verifyPayment(sessionId) {
+  go('s-paywall');
+  const statusEl = document.getElementById('paywall-status');
+  if (statusEl) statusEl.textContent = '⏳ Verifying your payment…';
+
+  try {
+    const resp = await fetch(API_BASE + '/api/verify-payment', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sessionId }),
+    });
+    const data = await resp.json();
+    if (data.token) {
+      access.token = data.token;
+      localStorage.setItem('dw_token', data.token);
+      // Clean URL
+      window.history.replaceState({}, '', window.location.pathname);
+      go('s-success');
+    } else {
+      throw new Error(data.error || 'Payment verification failed');
+    }
+  } catch(err) {
+    if (statusEl) statusEl.textContent = '⚠ ' + err.message + ' — contact support@dreamweave.app';
+  }
+}
+
+// ─── FREE TRIAL ───────────────────────────────────────────
+function startFreeTrial() {
+  // Issue a temporary free token
+  access.token = 'free_trial';
+  localStorage.setItem('dw_token', 'free_trial');
+  go('s-welcome');
+}
+
+// Called every time a story is generated
+function consumeFreeTrial() {
+  if (isUnlocked()) return true;  // paid — always allowed
+
+  if (!hasFreeTrial()) {
+    // Trial exhausted — show paywall
+    go('s-paywall');
+    showToast('Your 3 free stories are used — subscribe for $3.99/month to continue ✨');
+    return false;
+  }
+
+  access.storiesUsed++;
+  localStorage.setItem('dw_stories_used', access.storiesUsed);
+
+  // Update banner
+  const countText = document.getElementById('trial-count-text');
+  if (countText && hasFreeTrial()) {
+    countText.textContent = remainingFree() + ' free ' +
+      (remainingFree() === 1 ? 'story' : 'stories') + ' remaining';
+  }
+  return true;
+}
+
+// ─── API PROXY ────────────────────────────────────────────
+// Override claudeCall to route through our backend when deployed
+const _originalClaudeCall = claudeCall;
+async function claudeCall(system, user, maxTokens) {
+  // If API_BASE is still the placeholder, call Anthropic directly (dev mode)
+  if (API_BASE.includes('your-app.vercel.app')) {
+    return _originalClaudeCall(system, user, maxTokens);
+  }
+
+  // Route through backend proxy
+  const resp = await fetch(API_BASE + '/api/story', {
+    method: 'POST',
+    headers: {
+      'Content-Type':    'application/json',
+      'X-Access-Token':  access.token || '',
+    },
+    body: JSON.stringify({ system, user, maxTokens }),
+  });
+
+  if (resp.status === 401) {
+    // Token rejected — show paywall
+    go('s-paywall');
+    throw new Error('Access token invalid — please purchase access');
+  }
+  if (!resp.ok) {
+    const err = await resp.json().catch(() => ({}));
+    throw new Error(err.error || 'API error ' + resp.status);
+  }
+  const data = await resp.json();
+  if (data.error) throw new Error(data.error.message);
+  return data.content.map(b => b.text || '').join('').trim();
+}
+
+// ─── STATE ───────────────────────────────────────────────
+const state = {
+  children: [{ name:'Alex', age:'4–5 years', gender:'female', favs:['Dinosaurs'] }],
+  editingChildIdx: null,
+  theme: 'Dinosaurs', lesson: 'Be kind to others', length: 'medium',
+  lang: 'en', langLabel: 'English',
+  stories: [], currentStory: null, playing: false, saved: false,
+  get name() { return state.children[0]?.name || 'Alex'; },
+  get age()  { return state.children[0]?.age  || '4–5 years'; },
+};
+
+// ─── LANGUAGES ───────────────────────────────────────────
+const LANG_LESSONS = {
+  en: ['Be kind to others','Be brave','Share with friends','Never give up','Honesty is the best policy','Believe in yourself','It\'s okay to ask for help','Friendship is a superpower'],
+  es: ['Sé amable con los demás','Sé valiente','Comparte con tus amigos','Nunca te rindas','La honestidad es lo mejor','Cree en ti mismo','Está bien pedir ayuda','La amistad es un superpoder'],
+  fr: ['Sois gentil avec les autres','Sois courageux','Partage avec tes amis','Ne jamais abandonner','L\'honnêteté est la meilleure politique','Crois en toi','C\'est normal de demander de l\'aide','L\'amitié est un superpouvoir'],
+  de: ['Sei freundlich zu anderen','Sei mutig','Teile mit deinen Freunden','Niemals aufgeben','Ehrlichkeit ist die beste Regel','Glaub an dich selbst','Es ist okay, um Hilfe zu bitten','Freundschaft ist ein Superpower'],
+  it: ['Sii gentile con gli altri','Sii coraggioso','Condividi con gli amici','Non arrendersi mai','L\'onestà è la migliore politica','Credi in te stesso','Va bene chiedere aiuto','L\'amicizia è un superpotere'],
+  pt: ['Seja gentil com os outros','Seja corajoso','Compartilhe com os amigos','Nunca desistir','A honestidade é a melhor política','Acredite em si mesmo','Tudo bem pedir ajuda','A amizade é um superpoder'],
+  nl: ['Wees vriendelijk voor anderen','Wees dapper','Deel met je vrienden','Nooit opgeven','Eerlijkheid duurt het langst','Geloof in jezelf','Het is oké om hulp te vragen','Vriendschap is een superkracht'],
+  pl: ['Bądź miły dla innych','Bądź odważny','Dziel się z przyjaciółmi','Nigdy się nie poddawaj','Uczciwość jest najważniejsza','Wierz w siebie','Możesz prosić o pomoc','Przyjaźń to supermoce'],
+  ar: ['كن لطيفاً مع الآخرين','كن شجاعاً','شارك أصدقاءك','لا تستسلم أبداً','الصدق هو الأفضل','آمن بنفسك','لا بأس في طلب المساعدة','الصداقة قوة عظيمة'],
+  zh: ['善待他人','勇敢面对','与朋友分享','永不放弃','诚实是最好的选择','相信自己','寻求帮助没什么不好','友谊是超能力'],
+  ja: ['他の人に親切にする','勇気を持つ','友達と分かち合う','諦めない','正直が一番','自分を信じる','助けを求めていい','友情は魔法の力'],
+  hi: ['दूसरों के प्रति दयालु रहें','साहसी बनें','दोस्तों के साथ बांटें','कभी हार मत मानो','ईमानदारी सबसे अच्छी नीति है','खुद पर विश्वास रखें','मदद माँगना ठीक है','दोस्ती एक महाशक्ति है'],
+  ro: ['Fii bun cu ceilalți','Fii curajos','Împarte cu prietenii','Nu renunța niciodată','Cinstea este cea mai bună politică','Crede în tine','E în regulă să ceri ajutor','Prietenia este o superputere'],
+};
+
+const LANG_THEMES = {
+  en: ['🦕 Dinosaurs','👸 Princess','🚀 Space','🦸 Superheroes','🐉 Dragons','🌊 Ocean','🧙 Magic','🦄 Unicorns'],
+  es: ['🦕 Dinosaurios','👸 Princesa','🚀 Espacio','🦸 Superhéroes','🐉 Dragones','🌊 Océano','🧙 Magia','🦄 Unicornios'],
+  fr: ['🦕 Dinosaures','👸 Princesse','🚀 Espace','🦸 Super-héros','🐉 Dragons','🌊 Océan','🧙 Magie','🦄 Licornes'],
+  de: ['🦕 Dinosaurier','👸 Prinzessin','🚀 Weltraum','🦸 Superhelden','🐉 Drachen','🌊 Ozean','🧙 Magie','🦄 Einhörner'],
+  it: ['🦕 Dinosauri','👸 Principessa','🚀 Spazio','🦸 Supereroi','🐉 Draghi','🌊 Oceano','🧙 Magia','🦄 Unicorni'],
+  pt: ['🦕 Dinossauros','👸 Princesa','🚀 Espaço','🦸 Super-heróis','🐉 Dragões','🌊 Oceano','🧙 Magia','🦄 Unicórnios'],
+  nl: ['🦕 Dinosaurussen','👸 Prinses','🚀 Ruimte','🦸 Superhelden','🐉 Draken','🌊 Oceaan','🧙 Magie','🦄 Eenhoorns'],
+  pl: ['🦕 Dinozaury','👸 Księżniczka','🚀 Kosmos','🦸 Superbohaterowie','🐉 Smoki','🌊 Ocean','🧙 Magia','🦄 Jednorożce'],
+  ar: ['🦕 ديناصورات','👸 أميرة','🚀 الفضاء','🦸 أبطال خارقون','🐉 تنانين','🌊 المحيط','🧙 السحر','🦄 وحيد القرن'],
+  zh: ['🦕 恐龙','👸 公主','🚀 太空','🦸 超级英雄','🐉 龙','🌊 海洋','🧙 魔法','🦄 独角兽'],
+  ja: ['🦕 恐竜','👸 お姫様','🚀 宇宙','🦸 スーパーヒーロー','🐉 ドラゴン','🌊 海','🧙 魔法','🦄 ユニコーン'],
+  hi: ['🦕 डायनासोर','👸 राजकुमारी','🚀 अंतरिक्ष','🦸 सुपरहीरो','🐉 ड्रैगन','🌊 समुद्र','🧙 जादू','🦄 यूनिकॉर्न'],
+  ro: ['🦕 Dinozauri','👸 Prințesă','🚀 Spațiu','🦸 Supereroi','🐉 Dragoni','🌊 Ocean','🧙 Magie','🦄 Unicorn'],
+};
+
+function pickLang(el) {
+  document.querySelectorAll('#lang-chips .chip').forEach(c => c.classList.remove('on','gold-on'));
+  el.classList.add('on','gold-on');
+  state.lang = el.dataset.lang;
+  state.langLabel = el.dataset.label;
+  updateLangDependentUI();
+}
+
+function updateLangDependentUI() {
+  // Update lesson options
+  const lessEl = document.getElementById('lesson');
+  if (lessEl) {
+    const lessons = LANG_LESSONS[state.lang] || LANG_LESSONS.en;
+    lessEl.innerHTML = lessons.map(l => `<option>${l}</option>`).join('');
+    state.lesson = lessons[0];
+  }
+  // Update theme chips
+  const themes = LANG_THEMES[state.lang] || LANG_THEMES.en;
+  const tc = document.getElementById('theme-chips');
+  if (tc) {
+    tc.innerHTML = themes.map((t,i) =>
+      `<div class="chip ${i===0?'on gold-on':''}" onclick="pickTheme(this)">${t}</div>`
+    ).join('');
+    state.theme = themes[0].replace(/^\S+\s/,'').trim();
+  }
+  // Show voice warning for non-English languages
+  updateVoiceWarning();
+}
+
+function updateVoiceWarning() {
+  const warning = document.getElementById('lang-voice-warning');
+  if (!warning) return;
+  const lang = state.lang || 'en';
+  const isNonEn = lang !== 'en';
+  warning.style.display = isNonEn ? '' : 'none';
+
+  // Check if a native voice is actually available
+  if (isNonEn && typeof wsp !== 'undefined' && wsp.byLang) {
+    const hasNative = (wsp.byLang[lang] || []).length > 0;
+    if (hasNative) {
+      // Great — native voice found, show positive message
+      const voiceName = wsp.byLang[lang][0]?.name || 'native voice';
+      warning.style.color = 'var(--lilac)';
+      warning.innerHTML = `✅ Voce găsită pentru această limbă: <strong>${voiceName}</strong>.<br>Povestea va fi citită cu accent corect.`;
+    } else {
+      // No native voice — warn and give instructions
+      warning.style.color = 'var(--gold)';
+      const LANG_NAMES = {
+        ro:'română',es:'spaniolă',fr:'franceză',de:'germană',
+        it:'italiană',pt:'portugheză',nl:'olandeză',pl:'poloneză',
+        ar:'arabă',zh:'chineză',ja:'japoneză',hi:'hindi'
+      };
+      const langName = LANG_NAMES[lang] || lang;
+      warning.innerHTML =
+        `⚠ Nu s-a găsit o voce ${langName} pe dispozitiv.<br>` +
+        `<strong>iPhone:</strong> Setări → Accesibilitate → Conținut vorbit → Voci → ${langName.charAt(0).toUpperCase()+langName.slice(1)}.<br>` +
+        `<strong>Android:</strong> Setări → Gestionare generală → Text-to-speech → Instalați vocea.`;
+    }
+  }
+}
+
+// ─── NAVIGATION ──────────────────────────────────────────
+function go(id) {
+  if (id !== 's-reading' && id !== 's-illus') {
+    window.speechSynthesis.cancel();
+    if (typeof player !== 'undefined') {
+      clearInterval(player.tickTimer);
+      clearTimeout(player.pauseTimer);
+      player.active = false;
+    }
+    state.playing = false;
+  }
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+// ─── STARS ───────────────────────────────────────────────
+(function createStars() {
+  const sf = document.getElementById('starfield');
+  if (!sf) return;
+  for (let i = 0; i < 60; i++) {
+    const s = document.createElement('div');
+    s.className = 'star';
+    const sz = Math.random() * 2.5 + 0.5;
+    s.style.cssText = `width:${sz}px;height:${sz}px;top:${Math.random()*100}%;left:${Math.random()*100}%;opacity:${Math.random()*0.5+0.1};animation:sparkle-anim ${2+Math.random()*4}s ${Math.random()*3}s ease-in-out infinite alternate;`;
+    sf.appendChild(s);
+  }
+})();
+
+// ─── PROFILE (MULTI-CHILD) ───────────────────────────────
+function pickGender(el) {
+  document.querySelectorAll('#gender-chips .chip').forEach(c => c.classList.remove('on'));
+  el.classList.add('on');
+}
+
+function toggleChip(el) { el.classList.toggle('on'); }
+
+function openNewProfile() {
+  state.editingChildIdx = null;
+  document.getElementById('profile-title').textContent = 'Add child';
+  document.getElementById('child-name').value = '';
+  document.getElementById('child-age').selectedIndex = 1;
+  document.getElementById('delete-profile-btn').style.display = 'none';
+  document.querySelectorAll('#gender-chips .chip').forEach((c,i) => c.classList.toggle('on', i===0));
+  document.querySelectorAll('#fav-chips .chip').forEach((c,i) => c.classList.toggle('on', i===0));
+  go('s-profile');
+}
+
+function openEditProfile(idx) {
+  const child = state.children[idx];
+  state.editingChildIdx = idx;
+  document.getElementById('profile-title').textContent = `Edit ${child.name}`;
+  document.getElementById('child-name').value = child.name;
+  const ageEl = document.getElementById('child-age');
+  [...ageEl.options].forEach(o => o.selected = o.value === child.age || o.text === child.age);
+  document.querySelectorAll('#gender-chips .chip').forEach(c =>
+    c.classList.toggle('on', c.dataset.val === child.gender));
+  document.querySelectorAll('#fav-chips .chip').forEach(c => {
+    const label = c.textContent.replace(/^\S+\s/,'').trim();
+    c.classList.toggle('on', (child.favs||[]).includes(label));
+  });
+  document.getElementById('delete-profile-btn').style.display = '';
+  go('s-profile');
+}
+
+function saveProfile() {
+  const name = document.getElementById('child-name').value.trim();
+  if (!name) { showToast('Please enter a name!'); return; }
+  const age    = document.getElementById('child-age').value;
+  const gEl    = document.querySelector('#gender-chips .chip.on');
+  const gender = gEl?.dataset.val || 'neutral';
+  const favs   = [...document.querySelectorAll('#fav-chips .chip.on')]
+                   .map(c => c.textContent.replace(/^\S+\s/,'').trim());
+  const child  = { name, age, gender, favs };
+  if (state.editingChildIdx === null) state.children.push(child);
+  else state.children[state.editingChildIdx] = child;
+  refreshChildrenUI();
+  showToast(`✅ ${name} saved!`);
+  setTimeout(() => go('s-generator'), 700);
+}
+
+function deleteProfile() {
+  if (state.editingChildIdx === null) return;
+  if (state.children.length <= 1) { showToast('At least one child is needed!'); return; }
+  const name = state.children[state.editingChildIdx].name;
+  state.children.splice(state.editingChildIdx, 1);
+  refreshChildrenUI();
+  showToast(`${name} removed`);
+  setTimeout(() => go('s-generator'), 700);
+}
+
+function addNewChild() { openNewProfile(); }
+
+function refreshChildrenUI() {
+  renderGeneratorChildren();
+  renderSettingsChildren();
+  renderLibrarySubtitle();
+  if (typeof renderSongChildren === 'function') renderSongChildren();
+}
+
+function renderGeneratorChildren() {
+  const el = document.getElementById('gen-children-list');
+  if (!el) return;
+  el.innerHTML = state.children.map((child, idx) => `
+    <div style="background:var(--mist);border:1px solid var(--border2);border-radius:50px;padding:10px 16px;display:flex;align-items:center;gap:12px;">
+      <span style="font-size:20px;">${child.gender==='male'?'👦':child.gender==='female'?'👧':'🧒'}</span>
+      <div>
+        <div style="font-size:15px;font-weight:500;color:var(--text);">${child.name}</div>
+        <div style="font-size:11px;color:var(--text-dim);">${child.age}</div>
+      </div>
+      <button class="btn btn-sm btn-ghost" style="margin-left:auto;padding:6px 14px;font-size:12px;" onclick="openEditProfile(${idx})">Edit</button>
+    </div>`).join('');
+}
+
+function renderSettingsChildren() {
+  const el = document.getElementById('settings-children-list');
+  if (!el) return;
+  el.innerHTML = state.children.map((child, idx) => `
+    <div class="settings-row">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <span style="font-size:22px;">${child.gender==='male'?'👦':child.gender==='female'?'👧':'🧒'}</span>
+        <div>
+          <div style="font-size:14px;color:var(--text);">${child.name}</div>
+          <div style="font-size:11px;color:var(--text-dim);">${child.age} · ${(child.favs||[]).slice(0,2).join(', ')||'—'}</div>
+        </div>
+      </div>
+      <button class="btn btn-sm btn-ghost" style="font-size:12px;padding:6px 14px;" onclick="openEditProfile(${idx})">Edit</button>
+    </div>`).join('') + `
+    <div class="settings-row" style="border-top:1px solid var(--border);">
+      <span style="font-size:14px;color:var(--lilac);cursor:pointer;" onclick="addNewChild()">+ Add another child</span>
+    </div>`;
+}
+
+function renderLibrarySubtitle() {
+  const el = document.getElementById('lib-subtitle');
+  if (!el) return;
+  const names = state.children.map(c => c.name);
+  el.textContent = names.length === 1 ? names[0] + "'s adventures"
+    : names.slice(0,-1).join(', ') + ' & ' + names[names.length-1] + "'s adventures";
+}
+
+// ─── GENERATOR ───────────────────────────────────────────
+function pickTheme(el) {
+  document.querySelectorAll('#theme-chips .chip').forEach(c => c.classList.remove('on','gold-on'));
+  el.classList.add('on','gold-on');
+  state.theme = el.textContent.replace(/^\S+\s/,'').trim();
+}
+
+function pickLen(el) {
+  document.querySelectorAll('#len-chips .chip').forEach(c => c.classList.remove('on'));
+  el.classList.add('on');
+  state.length = el.textContent.includes('Short') ? 'short'
+               : el.textContent.includes('Long')  ? 'long' : 'medium';
+}
+
+function setStoryMode(mode) {
+  state.storyMode = mode;
+  const isCustom = mode === 'custom';
+
+  const quickPanel  = document.getElementById('panel-quick');
+  const customPanel = document.getElementById('panel-custom');
+  const quickBtn    = document.getElementById('mode-quick-btn');
+  const customBtn   = document.getElementById('mode-custom-btn');
+
+  if (quickPanel)  quickPanel.style.display  = isCustom ? 'none' : '';
+  if (customPanel) customPanel.style.display = isCustom ? '' : 'none';
+
+  const activeStyle   = `flex:1;padding:10px;border-radius:50px;border:1px solid var(--gold);background:var(--gold-dim);color:var(--gold);font-size:13px;font-weight:500;cursor:pointer;font-family:'DM Sans',sans-serif;transition:all 0.15s;`;
+  const inactiveStyle = `flex:1;padding:10px;border-radius:50px;border:1px solid var(--border2);background:var(--mist);color:var(--text-muted);font-size:13px;font-weight:500;cursor:pointer;font-family:'DM Sans',sans-serif;transition:all 0.15s;`;
+
+  if (quickBtn)  quickBtn.style.cssText  = isCustom ? inactiveStyle : activeStyle;
+  if (customBtn) customBtn.style.cssText = isCustom ? activeStyle   : inactiveStyle;
+}
+
+// Prompt idea chips — expand into a full description
+const PROMPT_IDEAS = {
+  '📖 Classic fairy tale':       'A classic fairy tale in the style of Brothers Grimm — a magical forest, a wise old creature, and a lesson about {lesson}. Written in a timeless, storybook style.',
+  '🌙 Dreamland adventure':      'A dreamy, surreal adventure where {name} falls asleep and enters a world where clouds are made of cotton candy, stars talk, and every wish comes true.',
+  '🐾 Talking animals':          'A warm story featuring a cast of talking animals — perhaps a wise old owl, a mischievous fox, and a gentle bear — who help {name} discover that {lesson}.',
+  '🏰 Medieval kingdom':         'A classic medieval story where {name} is a young knight or princess in a magical kingdom, facing a gentle quest and learning that {lesson}.',
+  '🌊 Underwater world':         'A magical underwater adventure where {name} can breathe underwater and explores a glowing coral kingdom full of friendly sea creatures.',
+  '🚀 Sci-fi future':            'A gentle sci-fi story set 500 years in the future, where {name} is an astronaut exploring a friendly alien planet and makes an unexpected new friend.',
+  '🧁 Sweet candy land':         'A deliciously imaginative story where {name} discovers a magical land made entirely of sweets and biscuits, ruled by a kind candy queen.',
+  '🎠 Enchanted circus':         'A whimsical story where {name} wanders into a mysterious circus that appears only at night, full of magical performers and gentle wonders.',
+  '🌿 Tiny world in a garden':   'A beautifully small-scale adventure where {name} is magically shrunk to the size of a ladybird and discovers a whole hidden world in the back garden.',
+  '🦸 Superhero origin story':   "The origin story of {name}'s superpower — how they discovered it, what it is, and the first time they used it to help someone who needed them.",
+};
+
+function usePromptIdea(el) {
+  const label = el.textContent.trim();
+  const template = PROMPT_IDEAS[label] || label;
+  const name  = state.children.map(c => c.name).join(' and ');
+  const lesson = document.getElementById('lesson')?.value || 'be kind';
+  const text   = template.replace(/\{name\}/g, name).replace(/\{lesson\}/g, lesson);
+  const ta = document.getElementById('custom-prompt');
+  if (ta) {
+    ta.value = text;
+    ta.focus();
+  }
+  // Highlight selected
+  document.querySelectorAll('#prompt-chips .chip').forEach(c => c.classList.remove('on'));
+  el.classList.add('on');
+}
+
+const lenConfig = {
+  short:  { words: 350,  tokens: 2500 },
+  medium: { words: 650,  tokens: 4000 },
+  long:   { words: 1100, tokens: 6000 },
+};
+
+// ─── STREAMING STORY GENERATION ──────────────────────────
+// story generation uses simple fetch (no streaming)
+
+// ─── CLAUDE API HELPER ───────────────────────────────────
+async function claudeCall(system, user, maxTokens) {
+  const resp = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: maxTokens,
+      system,
+      messages: [{ role: 'user', content: user }],
+    }),
+  });
+  if (!resp.ok) {
+    const err = await resp.json().catch(() => ({}));
+    throw new Error(err.error?.message || 'API error ' + resp.status);
+  }
+  const data = await resp.json();
+  if (data.error) throw new Error(data.error.message);
+  return data.content.map(b => b.text || '').join('').trim();
+}
+
+async function generateStory() {
+  // Check access before generating
+  if (!consumeFreeTrial()) return;
+
+  state.lesson = document.getElementById('lesson').value;
+  const cfg    = lenConfig[state.length];
+  const kids   = state.children;
+  const names  = kids.map(c => c.name);
+  const nameStr = names.length === 1 ? names[0]
+    : names.slice(0,-1).join(', ') + ' & ' + names[names.length-1];
+
+  // Show streaming screen
+  go('s-loading');
+  const badge = document.getElementById('stream-lang-badge');
+  if (badge) badge.textContent = state.langLabel;
+  const titleEl  = document.getElementById('stream-title');
+  const statusEl = document.getElementById('load-sub');
+  const progEl   = document.getElementById('stream-progress');
+
+  if (titleEl)  titleEl.textContent  = `Writing ${nameStr}'s story…`;
+  if (statusEl) statusEl.textContent = `In ${state.langLabel} — this takes about 15 seconds`;
+  if (progEl)   progEl.style.width   = '0%';
+
+
+
+  const childDescs = kids.map(c => {
+    const gw = c.gender==='male'?'boy':c.gender==='female'?'girl':'child';
+    return `- ${c.name}: ${c.age} ${gw}${c.favs?.length?', loves '+c.favs.join(', '):''}`;
+  }).join('\n');
+
+  const langInstructions = {
+    ar: 'Write entirely in Arabic (العربية). Use right-to-left text.',
+    zh: 'Write entirely in Simplified Chinese (中文).',
+    ja: 'Write entirely in Japanese (日本語).',
+    hi: 'Write entirely in Hindi (हिन्दी).',
+    ro: 'Write entirely in Romanian (Română). Use natural Romanian vocabulary appropriate for children.',
+  };
+  const langNote = langInstructions[state.lang]
+    ? langInstructions[state.lang]
+    : `Write entirely in ${state.langLabel}. Do not use English anywhere in the story.`;
+
+  const multiChild   = kids.length > 1;
+  const customPrompt = (state.storyMode === 'custom')
+    ? (document.getElementById('custom-prompt')?.value?.trim() || '')
+    : '';
+
+  const SYSTEM = `You are a warm, gifted children's storyteller. ${langNote} Follow all instructions exactly.`;
+
+  const USER = customPrompt
+    ? `Write a magical bedtime story for ${multiChild ? 'children' : 'a child'} named ${names.join(' and ')}.
+
+STORY CONCEPT (follow this closely):
+${customPrompt}
+
+CHILDREN:
+${childDescs}
+
+MORAL LESSON: ${state.lesson}
+TARGET LENGTH: approximately ${cfg.words} words
+LANGUAGE: ${state.langLabel} — the ENTIRE story must be written in ${state.langLabel}
+
+RULES:
+- Use ${multiChild ? "each child's name" : names[0] + "'s name"} constantly — at least once every 2 sentences
+${multiChild ? `- ALL children (${names.join(', ')}) go on the adventure TOGETHER` : ''}
+- At least 7 paragraphs, 4–6 sentences each, blank line between paragraphs
+- Rich sensory detail: colours, sounds, smells, textures
+- Include dialogue with attribution: "Hello," said Luna. Include speaker name + speech verb
+- End with ${multiChild ? 'the children' : names[0]} drifting peacefully to sleep
+- Short clear sentences. No emoji in the story body.
+
+Output ONLY: title on line 1, blank line, then story paragraphs. No labels, no preamble.`
+    : `Write a magical bedtime story for the following ${multiChild?'children':'child'}:
+${childDescs}
+
+THEME: ${state.theme}
+MORAL: ${state.lesson}
+TARGET: ~${cfg.words} words
+LANGUAGE: ${state.langLabel} — the ENTIRE story must be in ${state.langLabel}
+
+RULES:
+- Use every child's name very frequently — at least once every 2 sentences
+${multiChild ? `- ALL children (${names.join(', ')}) go on the adventure TOGETHER` : ''}
+- At least 7 paragraphs, 4–6 sentences each, blank line between paragraphs
+- Rich sensory detail: colours, sounds, smells, textures
+- Include dialogue. ALWAYS follow speech with attribution: "Hello," said Lumi.
+- Give each magical character a clear name, hint at gender naturally
+- 3 acts: discover magic → gentle challenge → learn the lesson
+- End with ${multiChild?'all children':names[0]} drifting peacefully to sleep
+- Short clear sentences. No emoji in the story body.
+
+Output ONLY: title on line 1, blank line, then story paragraphs. No labels, no preamble.`;
+
+  // Animate the progress bar while we wait
+  let pct = 0;
+  const loadMsgs = [
+    `Writing ${nameStr}'s adventure…`,
+    'Choosing the right words…',
+    'Adding vivid details…',
+    'Building the magical world…',
+    'Almost there…',
+  ];
+  const fakeTimer = setInterval(() => {
+    pct = Math.min(pct + Math.random() * 4, 90);
+    if (progEl)   progEl.style.width   = pct + '%';
+    if (statusEl) statusEl.textContent = loadMsgs[Math.min(Math.floor(pct/20), loadMsgs.length-1)];
+  }, 700);
+
+  try {
+    // Timeout via Promise.race — avoids AbortSignal cloning issues
+    const fetchPromise = fetch('https://api.anthropic.com/v1/messages', {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model:      'claude-sonnet-4-20250514',
+        max_tokens: cfg.tokens,
+        system:     SYSTEM,
+        messages:   [{ role: 'user', content: USER }],
+      }),
+    });
+
+    const timeoutPromise = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('Request timed out')), 90000)
+    );
+
+    const resp = await Promise.race([fetchPromise, timeoutPromise]);
+
+    clearInterval(fakeTimer);
+
+    if (!resp.ok) {
+      const errData = await resp.json().catch(() => ({}));
+      throw new Error(errData.error?.message || 'API error ' + resp.status);
+    }
+
+    const data = await resp.json();
+    if (data.error) throw new Error(data.error.message);
+
+    const raw = data.content.map(b => b.text || '').join('').trim();
+    if (!raw) throw new Error('Empty response from API');
+
+    // Parse: first non-empty line = title, rest = body
+    const allLines = raw.split('\n');
+    let title = '', bodyLines = [], foundTitle = false;
+    for (const line of allLines) {
+      if (!foundTitle && line.trim()) {
+        title      = line.trim().replace(/^["'*_#]+|["'*_#]+$/g, '').trim();
+        foundTitle = true;
+      } else if (foundTitle) {
+        bodyLines.push(line);
+      }
+    }
+    const body = bodyLines.join('\n').trim();
+    if (!title || !body) throw new Error('Could not parse story — please try again');
+
+    if (progEl)   progEl.style.width   = '100%';
+    if (statusEl) statusEl.textContent = 'Story ready!';
+    if (titleEl)  titleEl.textContent  = title;
+
+    state.currentStory = {
+      id:     Date.now(),
+      title,
+      body,
+      theme:  state.theme,
+      lesson: state.lesson,
+      lang:   state.lang,
+      names:  kids.map(c => c.name),
+      age:    kids[0].age,
+      date:   'Just now',
+      saved:  false,
+    };
+    setTimeout(finishGenerate, 400);
+
+  } catch(err) {
+    clearInterval(fakeTimer);
+    console.error('generateStory error:', err.message);
+    if (statusEl) statusEl.textContent = err.message.includes('timed out')
+      ? 'Timed out — using built-in story…'
+      : 'Something went wrong — using built-in story…';
+    if (progEl) progEl.style.width = '0%';
+    setTimeout(() => useFallback(), 700);
+  }
+}
+function finishGenerate() {
+  renderReading(state.currentStory);
+  state.saved = false;
+  document.getElementById('save-btn').textContent = '⭐ Save';
+  resetPlayer();
+  go('s-reading');
+}
+
+function useFallback() {
+  const n  = state.children[0].name;
+  const n2 = state.children[1]?.name || null;
+  const l  = state.lesson;
+
+  const body = `Once upon a time, in a land where the stars danced and the moon wore a silver crown, there lived a wonderfully brave child named ${n}.
+
+${n} loved adventures more than anything in the whole wide world. Every single evening, ${n} would sit by the bedroom window and watch the sky turn from golden orange to deep, velvety blue.${n2 ? ` ${n2} would sit right beside ${n}, wondering what magic might be waiting just beyond the garden gate.` : ` ${n} always wondered what magic might be waiting just beyond the garden gate.`}
+
+One warm and quiet evening, something truly extraordinary happened. A tiny glow appeared beneath the old oak tree at the bottom of the garden. ${n} rubbed both eyes and looked again. Yes, it was definitely there — a soft, golden light, pulsing gently like a little heartbeat.${n2 ? ` "${n2}," whispered ${n}, "do you see that?" "I do!" said ${n2} with wide eyes.` : ''}
+
+"Hello there," said a gentle voice, soft as a summer breeze. Sitting on a mossy stone was the most magical creature ${n} had ever seen — a tiny fairy girl with wings like dragonfly glass and eyes like two little moons. "I am Lumi," said the fairy warmly. "I have been waiting for children exactly like you."
+
+"I need your help," said Lumi softly. "My friend, a very old bear named Barnaby, has become lost in the dark forest, and I cannot find him alone." ${n} felt a little flutter of nerves, but also a great surge of courage. ${n2 ? `${n2} reached over and took ${n}'s hand. "We will go together," said ${n2} bravely.` : `"Of course I will come," said ${n} bravely.`}
+
+Hand in hand, they walked into the moonlit forest. The trees whispered friendly secrets overhead, and the fireflies bobbed like tiny golden lanterns lighting the path for ${n}. The air smelled of pine needles and wild honey, and every step felt like part of a beautiful adventure.
+
+Deep in the woods, they heard a low and rumbling sound. There, beside a great mossy rock, sat the largest, fluffiest bear ${n} had ever seen, his amber eyes full of worry. "Hello there," said Barnaby in his deep slow voice. "I am afraid I have lost my way." ${n} stepped forward kindly. "Do not worry, Barnaby," said ${n}. "We will help you find your way home."
+
+Together, they guided old Barnaby through the silver trees. "You are very kind," said Barnaby warmly. "You have shown us tonight that ${l}," said Lumi happily. ${n} felt a wonderful warm glow spread from head to toe.${n2 ? ` ${n2} smiled and squeezed ${n}'s hand. It was the best adventure ever.` : ''}
+
+When ${n2 ? `${n} and ${n2}` : n} finally climbed back into bed, the sheets felt as soft as clouds and the pillow smelled of sweet lavender. ${n} closed two very tired, very happy eyes.${n2 ? ` So did ${n2}.` : ''} And as the moon smiled softly through the curtains, ${n2 ? 'both children drifted' : n + ' drifted'} away into the most wonderful dream — full of golden light, gentle friends, and magic that only the very kindest children ever get to find. Goodnight. Sleep tight.`;
+
+  state.currentStory = {
+    id: Date.now(),
+    title: n2 ? `${n} and ${n2} and the Light in the Whispering Woods` : `${n} and the Light in the Whispering Woods`,
+    body, theme: state.theme, lesson: state.lesson, lang: state.lang,
+    names: state.children.map(c=>c.name), age: state.children[0].age,
+    date: 'Just now', saved: false,
+  };
+  finishGenerate();
+}
+
+// ─── READING ─────────────────────────────────────────────
+// Language names in their own language for the voice warning
+const LANG_NATIVE_NAMES = {
+  ro:'română', es:'español', fr:'français', de:'Deutsch',
+  it:'italiano', pt:'português', nl:'Nederlands', pl:'polski',
+  ar:'العربية', zh:'中文', ja:'日本語', hi:'हिन्दी',
+};
+
+// iPhone/Android install instructions per language
+const VOICE_INSTALL = {
+  ro: { ios:'Setări → Accesibilitate → Conținut vorbit → Voci → Română', android:'Setări → Accesibilitate → Text-to-speech → Vocea Google → Română' },
+  es: { ios:'Ajustes → Accesibilidad → Contenido hablado → Voces → Español', android:'Configuración → Accesibilidad → Texto a voz → Español' },
+  fr: { ios:'Réglages → Accessibilité → Contenu énoncé → Voix → Français', android:'Paramètres → Accessibilité → Synthèse vocale → Français' },
+  de: { ios:'Einstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen → Deutsch', android:'Einstellungen → Eingabehilfe → Text-to-Speech → Deutsch' },
+  it: { ios:'Impostazioni → Accessibilità → Contenuto parlato → Voci → Italiano', android:'Impostazioni → Accessibilità → Sintesi vocale → Italiano' },
+  pt: { ios:'Ajustes → Acessibilidade → Conteúdo falado → Vozes → Português', android:'Configurações → Acessibilidade → Texto para fala → Português' },
+};
+
+function renderReading(story) {
+  document.getElementById('r-title').textContent = story.title;
+  const names = story.names || [story.name || 'children'];
+  document.getElementById('r-meta').textContent = `${story.theme} · ${names.join(' & ')} · ${story.lang ? story.lang.toUpperCase() : ''}`;
+  document.getElementById('story-body').innerHTML = story.body
+    .split('\n\n').filter(p => p.trim())
+    .map(p => `<p style="margin-bottom:1.3em;">${p.trim()}</p>`).join('');
+  const em = {Dinosaurs:'🦕',Princess:'👸',Space:'🚀',Superheroes:'🦸',
+    Dragons:'🐉',Ocean:'🌊',Magic:'🧙',Unicorns:'🦄',
+    Dinosaurios:'🦕',Princesa:'👸',Espacio:'🚀',Dragones:'🐉',
+    恐龙:'🦕',公主:'👸',太空:'🚀',龙:'🐉',魔法:'🧙'};
+  document.getElementById('illus-emoji').textContent = em[story.theme] || '✨';
+  document.getElementById('illus-caption').textContent = `"${story.title}"`;
+
+  // Show/update voice warning on reading screen
+  updateReadingVoiceWarning(story.lang || 'en');
+}
+
+function updateReadingVoiceWarning(lang) {
+  const el = document.getElementById('reading-voice-warning');
+  if (!el) return;
+  if (lang === 'en') { el.style.display = 'none'; return; }
+
+  // Check if native voice is available
+  const hasNative = typeof wsp !== 'undefined' && wsp.byLang && (wsp.byLang[lang] || []).length > 0;
+
+  if (hasNative) {
+    const voiceName = wsp.byLang[lang][0]?.name || '';
+    el.style.display = '';
+    el.style.color   = 'var(--lilac)';
+    el.style.background = 'rgba(196,181,244,0.08)';
+    el.style.borderColor = 'rgba(196,181,244,0.3)';
+    el.innerHTML = `✅ Voce ${LANG_NATIVE_NAMES[lang] || lang} găsită${voiceName ? ': <strong>' + voiceName + '</strong>' : ''}. Povestea se va citi cu accent corect.`;
+  } else {
+    const langName = LANG_NATIVE_NAMES[lang] || lang;
+    const install  = VOICE_INSTALL[lang];
+    el.style.display = '';
+    el.style.color   = 'var(--gold)';
+    el.style.background = 'rgba(232,201,122,0.08)';
+    el.style.borderColor = 'rgba(232,201,122,0.3)';
+    let html = `⚠️ Nicio voce ${langName} instalată pe acest dispozitiv — povestea se va citi cu accent englez.<br><strong>Pentru accent corect, instalați vocea:</strong><br>`;
+    if (install) {
+      html += `📱 iPhone: <em>${install.ios}</em><br>🤖 Android: <em>${install.android}</em>`;
+    } else {
+      html += `Mergeți la Setări → Accesibilitate → Text-to-speech și instalați vocea ${langName}.`;
+    }
+    el.innerHTML = html;
+  }
+}
+
+// ─── LIBRARY ─────────────────────────────────────────────
+const defaultStories = [
+  { id:1, title:"The Space Explorer's Secret",     theme:'Space',   lesson:'Be brave',     names:['Alex'], age:'4–5 years', lang:'en', date:'3 days ago',  saved:true,  body:'' },
+  { id:2, title:'Dragon of the Crystal Mountain',  theme:'Dragons', lesson:'Never give up',names:['Alex'], age:'4–5 years', lang:'en', date:'Last week',   saved:true,  body:'' },
+  { id:3, title:'The Princess and the Painted Garden',theme:'Princess',lesson:'Be kind',   names:['Alex'], age:'4–5 years', lang:'en', date:'2 weeks ago', saved:false, body:'' },
+];
+state.stories = [...defaultStories];
+
+function renderLibrary() {
+  const el = document.getElementById('lib-stories');
+  if (!el) return;
+  if (!state.stories.length) {
+    el.innerHTML = `<div style="text-align:center;padding:40px 0;color:var(--text-dim);">
+      <div style="font-size:40px;margin-bottom:12px;">📖</div>
+      <p>No stories yet — generate your first one!</p></div>`;
+    return;
+  }
+  el.innerHTML = state.stories.map(s => `
+    <div class="lib-card" onclick="readFromLib(${s.id})">
+      <div class="lib-title">${s.saved?'⭐ ':''}${s.title}</div>
+      <div class="lib-meta">${s.theme} · ${(s.names||['?']).join(' & ')} · ${s.lang?.toUpperCase()||'EN'} · ${s.date}</div>
+      <div class="lib-btns">
+        <button class="btn btn-sm btn-ghost" onclick="event.stopPropagation();readFromLib(${s.id})">Read again</button>
+        <button class="btn btn-sm btn-ghost" onclick="event.stopPropagation();openShare()">↗ Share</button>
+        ${!s.saved?`<button class="btn btn-sm btn-ghost" onclick="event.stopPropagation();saveFromLib(${s.id})">⭐ Save</button>`:''}
+      </div>
+    </div>`).join('');
+}
+
+function readFromLib(id) {
+  const story = state.stories.find(s => s.id === id);
+  if (!story) return;
+  if (!story.body) story.body = 'Once upon a time, a wonderful adventure began. The end.';
+  if (!story.names) story.names = [story.name || 'Alex'];
+  state.currentStory = story;
+  renderReading(story); resetPlayer(); go('s-reading');
+}
+
+function saveFromLib(id) {
+  const s = state.stories.find(s => s.id === id);
+  if (s) { s.saved = true; renderLibrary(); showToast('⭐ Story saved!'); }
+}
+
+function saveStory() {
+  if (!state.currentStory || state.saved) return;
+  state.currentStory.saved = true;
+  if (!state.stories.find(s => s.id === state.currentStory.id)) {
+    state.stories.unshift({...state.currentStory, date:'Just now'});
+  } else {
+    const s = state.stories.find(s => s.id === state.currentStory.id);
+    if (s) s.saved = true;
+  }
+  state.saved = true;
+  document.getElementById('save-btn').textContent = '✓ Saved';
+  renderLibrary(); showToast('⭐ Story saved to your library!');
+}
+
+// ─── ILLUSTRATION ────────────────────────────────────────
+const illusEmojis = ['🦕','👸','🚀','🦸','🐉','🌊','🧙','🦄','🐬','🦋','🌈'];
+let illusIdx = 0;
+function regenIllus() {
+  illusIdx = (illusIdx + 1) % illusEmojis.length;
+  document.getElementById('illus-emoji').textContent = illusEmojis[illusIdx];
+  showToast('🎨 New scene generated!');
+}
+
+// ─── SHARE ───────────────────────────────────────────────
+function openShare() { document.getElementById('share-modal').classList.add('open'); }
+function closeShare(e) {
+  if (!e || e.target === document.getElementById('share-modal'))
+    document.getElementById('share-modal').classList.remove('open');
+}
+function doShare(p) { closeShare(); showToast(`✅ Shared via ${p}!`); }
+
+// ─── TOAST ───────────────────────────────────────────────
+let toastTimer;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+// ─── INIT ─────────────────────────────────────────────────
+refreshChildrenUI();
+renderLibrary();
+initPaywall();  // Check access on load
+setTimeout(renderVoiceChips, 150);
+
+// ══════════════════════════════════════════════════════════
+//  DREAMWEAVE — SONG ENGINE v3
+//  - Claude writes personalised lullaby lyrics
+//  - With Suno key: generates real sung audio
+//  - Without key: shows lyrics + opens Suno.com in one tap
+//  - Fallback ▶ button reads lyrics aloud cleanly
+// ══════════════════════════════════════════════════════════
+
+// ─── SUNO STATE ───────────────────────────────────────────
+const sunoTts = {
+  apiKey: localStorage.getItem('suno_api_key') || '',
+};
+
+function onSunoKeyChange(val) {
+  sunoTts.apiKey = val.trim();
+  localStorage.setItem('suno_api_key', sunoTts.apiKey);
+  const el = document.getElementById('suno-status');
+  if (el) el.textContent = sunoTts.apiKey
+    ? '✅ Suno key saved — real singing enabled!'
+    : 'No key — lyrics will open in Suno.com for free singing.';
+}
+
+(function restoreSunoKey() {
+  const saved = localStorage.getItem('suno_api_key');
+  if (!saved) return;
+  sunoTts.apiKey = saved;
+  const el = document.getElementById('suno-api-key');
+  if (el) el.value = saved;
+  const st = document.getElementById('suno-status');
+  if (st) st.textContent = '✅ Suno key saved — real singing enabled!';
+})();
+
+// ─── SONG STATE ───────────────────────────────────────────
+const songState = {
+  style:      'Lullaby',
+  mood:       'Sleepy',
+  current:    null,
+  saved:      false,
+  audioEl:    null,
+  isPlaying:  false,
+  lyricLines: [],
+  lyricIdx:   0,
+  lyricTimer: null,
+  elapsed:    0,
+  tickTimer:  null,
+};
+
+// ─── SONG GENERATOR SCREEN ────────────────────────────────
+function pickSongStyle(el) {
+  document.querySelectorAll('#song-style-chips .chip').forEach(c => c.classList.remove('on','gold-on'));
+  el.classList.add('on','gold-on');
+  songState.style = el.textContent.replace(/^\S+\s/,'').trim();
+}
+
+function pickSongMood(el) {
+  document.querySelectorAll('#song-mood-chips .chip').forEach(c => c.classList.remove('on'));
+  el.classList.add('on');
+  songState.mood = el.textContent.replace(/^\S+\s/,'').trim();
+}
+
+function renderSongChildren() {
+  const el = document.getElementById('song-children-list');
+  if (!el) return;
+  el.innerHTML = state.children.map(child =>
+    '<div style="background:var(--mist);border:1px solid var(--border2);border-radius:50px;padding:9px 16px;display:flex;align-items:center;gap:10px;">' +
+      '<span style="font-size:18px;">' + (child.gender==='male'?'👦':child.gender==='female'?'👧':'🧒') + '</span>' +
+      '<span style="font-size:14px;color:var(--text);font-weight:500;">' + child.name + '</span>' +
+      '<span style="font-size:11px;color:var(--text-dim);">' + child.age + '</span>' +
+    '</div>'
+  ).join('');
+}
+
+// ─── LYRIC GENERATION ─────────────────────────────────────
+async function generateSong() {
+  const names   = state.children.map(c => c.name);
+  const nameStr = names.length === 1 ? names[0]
+    : names.slice(0,-1).join(', ') + ' & ' + names[names.length-1];
+
+  const includes = [...document.querySelectorAll('#song-include-chips .chip.on')]
+    .map(c => c.textContent.trim()).join(', ');
+
+  document.getElementById('song-load-sub').textContent = 'Writing a lullaby for ' + nameStr + '…';
+  go('s-song-loading');
+
+  const SYSTEM = 'You are a gifted children\'s songwriter. Write beautiful, singable lullabies with natural rhyme, clear rhythm, and warmth.';
+
+  const USER = 'Write a personalised bedtime ' + songState.style.toLowerCase() + ' for ' +
+    (names.length > 1 ? 'children' : 'a child') + ' named ' + nameStr + '.\n\n' +
+    'STYLE: ' + songState.style + '\n' +
+    'MOOD: ' + songState.mood + '\n' +
+    'INCLUDE: ' + (includes || "child's name, stars, sleep, love") + '\n\n' +
+    'STRICT RULES:\n' +
+    '- Use ' + nameStr + '\'s name in every verse and in the chorus\n' +
+    '- Structure: [INTRO] (1 line) · [VERSE 1] (4 lines) · [CHORUS] (4 lines) · [VERSE 2] (4 lines) · [CHORUS] (4 lines) · [OUTRO] (1 line)\n' +
+    '- Natural AABB or ABAB rhyme scheme\n' +
+    '- 7-10 syllables per line — consistent so it feels singable\n' +
+    '- Simple, warm language a young child can understand\n' +
+    '- The chorus is catchy and repeated\n' +
+    '- End gently with ' + nameStr + ' falling asleep\n' +
+    '- No emoji in the lyrics\n\n' +
+    'Use EXACTLY these section labels on their own lines:\n' +
+    '[INTRO]\n[VERSE 1]\n[CHORUS]\n[VERSE 2]\n[CHORUS]\n[OUTRO]\n\n' +
+    'Last line: TITLE: Song title here';
+
+  try {
+    const raw = await claudeCall(SYSTEM, USER, 1200);
+    const titleMatch = raw.match(/TITLE:\s*(.+)/i);
+    const title  = titleMatch ? titleMatch[1].trim().replace(/^["'*]+|["'*]+$/g,'') : nameStr + "'s Lullaby";
+    const lyrics = raw.replace(/TITLE:.*$/im,'').trim();
+
+    songState.current = {
+      id: Date.now(), title, lyrics,
+      style: songState.style, mood: songState.mood,
+      names, audioUrl: null, jobId: null, saved: false,
+    };
+
+    renderSongPlay(songState.current);
+    songState.saved = false;
+    go('s-song-play');
+    startAudioGeneration(songState.current);
+
+  } catch(err) {
+    console.error('Song generation failed:', err);
+    useFallbackSong(nameStr, names);
+  }
+}
+
+function useFallbackSong(nameStr, names) {
+  const n = names[0];
+  const lyrics =
+'[INTRO]\nClose your eyes, it\'s time to rest…\n\n' +
+'[VERSE 1]\nThe stars are out, the moon is bright,\n' + n + ', it\'s time to say goodnight,\n' +
+'The world is still, the sky is deep,\n' + n + ', it\'s time to go to sleep.\n\n' +
+'[CHORUS]\nHush now, hush now, ' + n + ' dear,\nThe night is soft and always near,\n' +
+'Dream of wonder, dream of light,\n' + n + ', sleep now, sleep tonight.\n\n' +
+'[VERSE 2]\nThe owls sing softly in the trees,\n' + n + ' drifts upon a gentle breeze,\n' +
+'The stars will watch you through the night,\nUntil the morning brings the light.\n\n' +
+'[CHORUS]\nHush now, hush now, ' + n + ' dear,\nThe night is soft and always near,\n' +
+'Dream of wonder, dream of light,\n' + n + ', sleep now, sleep tonight.\n\n' +
+'[OUTRO]\nGoodnight, ' + n + '. I love you.';
+
+  songState.current = {
+    id: Date.now(), title: nameStr + "'s Lullaby",
+    lyrics, style: songState.style, mood: songState.mood,
+    names, audioUrl: null, jobId: null, saved: false,
+  };
+  renderSongPlay(songState.current);
+  songState.saved = false;
+  go('s-song-play');
+  startAudioGeneration(songState.current);
+}
+
+// ─── AUDIO GENERATION ─────────────────────────────────────
+const SUNO_STYLE_MAP = {
+  'Lullaby':   'gentle lullaby, soft piano, soothing female vocals, slow tempo, warm, bedtime',
+  'Folk':      'acoustic folk lullaby, fingerpicked guitar, tender vocals, gentle, storytelling',
+  'Pop':       'soft pop lullaby, gentle synth pads, warm female vocals, melodic, children',
+  'Waltz':     'gentle waltz, piano and strings, lilting 3/4 time, warm vocals, dreamlike',
+  'Soft rock': 'soft rock lullaby, gentle guitar, warm vocals, slow tempo, peaceful, melodic',
+  'Classical': 'classical lullaby, piano and strings, elegant, gentle, tender female vocals',
+};
+
+function startAudioGeneration(song) {
+  if (sunoTts.apiKey) {
+    generateWithSuno(song);
+    return;
+  }
+
+  // No API key — show helpful UI with Suno deeplink
+  const note = document.getElementById('song-audio-note');
+  if (!note) return;
+
+  const style   = SUNO_STYLE_MAP[song.style] || 'gentle lullaby, soft piano, warm female vocals';
+  const sunoUrl = 'https://suno.com/create?q=' +
+    encodeURIComponent(style + ', children, bedtime lullaby');
+
+  note.innerHTML =
+    '<div style="text-align:center;padding:4px 0;">' +
+      '<div style="font-size:13px;color:var(--text);font-weight:500;margin-bottom:8px;">🎵 Hear this lullaby sung</div>' +
+      '<div style="font-size:11px;color:var(--text-dim);margin-bottom:14px;line-height:1.6;">' +
+        'Real AI singing needs a music service.<br>' +
+        'Tap below to open Suno — it\'s free, no signup needed.' +
+      '</div>' +
+      '<a href="' + sunoUrl + '" target="_blank" style="display:block;background:var(--gold);color:#0d0d1a;text-decoration:none;border-radius:50px;padding:12px 20px;font-size:13px;font-weight:500;font-family:DM Sans,sans-serif;margin-bottom:8px;text-align:center;">' +
+        '🎤 Open Suno.com (free — copy lyrics in)' +
+      '</a>' +
+      '<button onclick="toggleSong()" style="background:var(--mist);color:var(--text);border:1px solid var(--border2);border-radius:50px;padding:10px 20px;font-size:12px;cursor:pointer;font-family:DM Sans,sans-serif;width:100%;">' +
+        '▶ Read lyrics aloud (no singing)' +
+      '</button>' +
+    '</div>';
+
+  setSongBtn('▶');
+}
+
+// ─── SUNO API ─────────────────────────────────────────────
+async function generateWithSuno(song) {
+  setSongNote('⏳ Generating with Suno — ~30 seconds…');
+  setSongBtn('⏳');
+  try {
+    const lyrics = song.lyrics
+      .replace(/\[INTRO\]/gi,   '[Intro]')
+      .replace(/\[VERSE \d+\]/gi,'[Verse]')
+      .replace(/\[CHORUS\]/gi,  '[Chorus]')
+      .replace(/\[OUTRO\]/gi,   '[Outro]');
+
+    const style = SUNO_STYLE_MAP[song.style] || SUNO_STYLE_MAP['Lullaby'];
+
+    const resp = await fetch('https://api.sunoaiapi.com/api/v1/gateway/generate/music', {
+      method: 'POST',
+      headers: { 'api-key': sunoTts.apiKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title:  song.title,
+        tags:   style + ', ' + song.mood.toLowerCase() + ', children, bedtime',
+        prompt: lyrics,
+        mv:     'chirp-v3-5',
+      }),
+    });
+    if (!resp.ok) throw new Error('Suno ' + resp.status);
+    const data   = await resp.json();
+    const jobIds = (data.data || []).map(d => d.song_id).filter(Boolean);
+    if (!jobIds.length) throw new Error('No job IDs from Suno');
+    song.jobId = jobIds[0];
+    pollSuno(song, jobIds);
+  } catch(e) {
+    setSongNote('⚠ Suno error: ' + e.message);
+    setSongBtn('▶');
+  }
+}
+
+function pollSuno(song, jobIds) {
+  let attempts = 0;
+  function poll() {
+    if (attempts++ >= 30) { setSongNote('⚠ Suno timed out.'); setSongBtn('▶'); return; }
+    fetch('https://api.sunoaiapi.com/api/v1/gateway/feed?ids=' + jobIds.join(','),
+      { headers: { 'api-key': sunoTts.apiKey } })
+      .then(r => r.json())
+      .then(d => {
+        const done = (d.data || []).find(t => t.status === 'complete' && t.audio_url);
+        if (done) {
+          song.audioUrl = done.audio_url;
+          songState.audioEl = buildAudioEl(done.audio_url);
+          setSongNote('🎵 Your lullaby is ready — tap ▶ to listen!');
+          setSongBtn('▶');
+        } else {
+          setSongNote('⏳ Composing… ' + Math.round(attempts/30*100) + '%');
+          setTimeout(poll, 3000);
+        }
+      })
+      .catch(() => setTimeout(poll, 4000));
+  }
+  poll();
+}
+
+function buildAudioEl(url) {
+  const audio = new Audio(url);
+  audio.crossOrigin = 'anonymous';
+  audio.onended = () => {
+    clearInterval(songState.tickTimer);
+    setSongBtn('▶'); setSongProgress(100);
+    setSongLabel('✓ Lullaby complete — sweet dreams! 🌙');
+  };
+  audio.ontimeupdate = () => {
+    if (!audio.duration) return;
+    setSongProgress(audio.currentTime / audio.duration * 100);
+    const s = Math.floor(audio.currentTime);
+    setSongTime(Math.floor(s/60) + ':' + String(s%60).padStart(2,'0'));
+  };
+  return audio;
+}
+
+// ─── LYRIC READER ─────────────────────────────────────────
+// Clean read-aloud fallback — not singing, but clearly labeled as such
+function startLyricReader(song) {
+  window.speechSynthesis.cancel();
+  clearTimeout(songState.lyricTimer);
+  const lines = song.lyrics.split('\n')
+    .filter(l => l.trim() && !l.match(/^\[(INTRO|VERSE|CHORUS|OUTRO)/i));
+  songState.lyricLines = lines;
+  songState.lyricIdx   = 0;
+  songState.isPlaying  = true;
+  setSongBtn('⏸');
+  setSongLabel('📖 Reading lyrics aloud…');
+  readNextLine();
+}
+
+function readNextLine() {
+  if (!songState.isPlaying) return;
+  if (songState.lyricIdx >= songState.lyricLines.length) {
+    songState.isPlaying = false;
+    setSongBtn('▶'); setSongProgress(100);
+    setSongLabel('✓ Done — sweet dreams!');
+    return;
+  }
+  const line = songState.lyricLines[songState.lyricIdx];
+  setSongProgress(songState.lyricIdx / songState.lyricLines.length * 100);
+
+  const utt  = new SpeechSynthesisUtterance(line);
+  const pool = wsp.female.length ? wsp.female : wsp.all;
+  if (pool.length) utt.voice = pool[0];
+  utt.rate   = 0.65;
+  utt.pitch  = 1.05;
+  utt.volume = 1.0;
+  utt.onend = () => {
+    if (!songState.isPlaying) return;
+    songState.lyricIdx++;
+    songState.lyricTimer = setTimeout(readNextLine, songState.lyricIdx % 4 === 0 ? 650 : 320);
+  };
+  utt.onerror = (e) => {
+    if (e.error === 'interrupted' || e.error === 'canceled') return;
+    songState.lyricIdx++;
+    songState.lyricTimer = setTimeout(readNextLine, 150);
+  };
+  window.speechSynthesis.speak(utt);
+}
+
+// ─── PLAYBACK ─────────────────────────────────────────────
+function toggleSong() {
+  if (!songState.current) return;
+
+  if (songState.current.audioUrl) {
+    if (!songState.audioEl) songState.audioEl = buildAudioEl(songState.current.audioUrl);
+    if (songState.audioEl.paused) {
+      songState.audioEl.play().catch(() => showToast('Playback error — try again'));
+      setSongBtn('⏸'); setSongLabel('🎵 Playing your lullaby…');
+    } else {
+      songState.audioEl.pause();
+      setSongBtn('▶'); setSongLabel('Paused · tap to continue');
+    }
+  } else {
+    // Lyric reader mode
+    if (songState.isPlaying) {
+      songState.isPlaying = false;
+      window.speechSynthesis.cancel();
+      clearTimeout(songState.lyricTimer);
+      setSongBtn('▶'); setSongLabel('Paused · tap to continue');
+    } else {
+      startLyricReader(songState.current);
+    }
+  }
+}
+
+// ─── RENDER ───────────────────────────────────────────────
+const STYLE_EMOJI = {
+  'Lullaby':'🌙','Folk':'🌿','Pop':'⭐','Waltz':'🎠','Soft rock':'🌊','Classical':'🎹'
+};
+
+function renderSongPlay(song) {
+  document.getElementById('song-title-display').textContent = song.title;
+  document.getElementById('song-meta-display').textContent  =
+    song.style + ' · ' + song.mood + ' · ' + song.names.join(' & ');
+  document.getElementById('song-emoji-display').textContent = STYLE_EMOJI[song.style] || '🎵';
+  document.getElementById('song-save-btn').textContent = '⭐ Save';
+  songState.audioEl   = null;
+  songState.isPlaying = false;
+
+  const formatted = song.lyrics
+    .replace(/\[(INTRO|VERSE \d+|CHORUS|OUTRO)\]/gi, function(m) {
+      return '\n<span style="display:block;font-size:10px;letter-spacing:0.12em;color:var(--gold);text-transform:uppercase;font-family:DM Sans,sans-serif;margin-top:1.2em;">' +
+        m.slice(1,-1) + '</span>';
+    })
+    .replace(/\n/g,'<br>');
+
+  document.getElementById('lyrics-body').innerHTML = formatted;
+  setSongBtn('▶'); setSongProgress(0); setSongTime('0:00');
+  setSongLabel('Tap ▶ to read aloud');
+}
+
+// ─── SAVE ─────────────────────────────────────────────────
+function saveSong() {
+  if (!songState.current || songState.saved) return;
+  songState.saved = true;
+  document.getElementById('song-save-btn').textContent = '✓ Saved';
+  showToast('⭐ Lullaby saved!');
+}
+
+// ─── HELPERS ──────────────────────────────────────────────
+function setSongBtn(t)      { const e=document.getElementById('song-play-btn');    if(e) e.textContent=t; }
+function setSongProgress(p) { const e=document.getElementById('song-prog-fill');   if(e) e.style.width=p+'%'; }
+function setSongTime(t)     { const e=document.getElementById('song-time-label');  if(e) e.textContent=t; }
+function setSongLabel(t)    { const e=document.getElementById('song-player-label');if(e) e.textContent=t; }
+function setSongNote(t)     { const e=document.getElementById('song-audio-note');  if(e) e.textContent=t; }
+
+// ─── INIT ─────────────────────────────────────────────────
+setTimeout(renderSongChildren, 150);
+
+</script>
+</body>
+</html>
